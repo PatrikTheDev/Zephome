@@ -1,0 +1,9 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* Peripherals not used yet. Zephome modules re-enable what they need. */
+&uart0 { status = "disabled"; };
+&i2c1 { status = "disabled"; };
+&spi2 { status = "disabled"; };
+&pwm0 { status = "disabled"; };
+&qspi { status = "disabled"; };
+/* The stock UF2 code/storage/bootloader partitions are deliberately preserved. */

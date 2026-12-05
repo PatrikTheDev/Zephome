@@ -1,0 +1,4 @@
+build/
+.cache/
+.vscode/.browse*
+app/src/default_zap/zap-generated/
