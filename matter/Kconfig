@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config ZEPHOME_MATTER_LIGHT
+	bool "Matter Extended Color Light"
+	depends on CHIP
+	depends on ZEPHOME_LIGHT
+	help
+	  Binds endpoint 1 (On/Off, Level Control, Color Control, Identify) of
+	  the ZAP data model to the Zephome light. The application compiles
+	  matter/light/matter_light.cpp, which needs the generated data model.

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config WS2805_STRIP_SPI
+	bool "WS2805 RGBCW LED strip SPI driver"
+	default y
+	depends on DT_HAS_WORLDSEMI_WS2805_SPI_ENABLED
+	depends on LED_STRIP
+	select SPI
+	help
+	  Driver for WS2805 5-channel (RGB + cold white + warm white) LED
+	  strips, clocked out on the SPI MOSI line with EasyDMA. Every data bit
+	  takes one SPI byte, so the frame buffer is 40 bytes per pixel.

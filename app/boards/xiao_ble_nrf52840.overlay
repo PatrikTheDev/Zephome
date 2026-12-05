@@ -1,9 +1,16 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* Peripherals not used yet. Zephome modules re-enable what they need. */
+#include "xiao_ble_partitions.dtsi"
+
+/ {
+	chosen {
+		zephyr,code-partition = &slot0_partition;
+	};
+};
+
+/* Peripherals not used yet. Zephome modules re-enable what they need.
+ * QSPI stays on: it holds the OTA download slot. */
 &uart0 { status = "disabled"; };
 &i2c1 { status = "disabled"; };
 &spi2 { status = "disabled"; };
 &pwm0 { status = "disabled"; };
-&qspi { status = "disabled"; };
-/* The stock UF2 code/storage/bootloader partitions are deliberately preserved. */

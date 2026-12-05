@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Worldsemi WS2805 RGBCW LED strip (five 8-bit channels per pixel: red,
+  green, blue and two whites), driven from an SPI MOSI line.
+
+  Every WS2805 data bit is sent as bit-period-ns worth of SPI bits, high
+  for t0h-ns (a 0) or t1h-ns (a 1) and low for the rest. The times are
+  rounded to the SPI clock. The defaults at 8 MHz are 10 SPI bits per data
+  bit: 1.25 us per bit (800 kbit/s), 375 ns / 750 ns high. Only MOSI goes to
+  the strip, but the controller may need an SCK pin to run at all (the nRF
+  SPIM does); MISO may be left unconnected. The SPI controller must idle
+  MOSI low.
+
+  The driver's update_channels() takes channel bytes in wire order. Which
+  wire byte is which colour is configured on the light node that uses the
+  strip (see zephome,rgbcct-light).
+
+compatible: "worldsemi,ws2805-spi"
+
+include: spi-device.yaml
+
+properties:
+  chain-length:
+    type: int
+    required: true
+    description: Number of WS2805 ICs (pixels) in the chain.
+
+  bit-period-ns:
+    type: int
+    default: 1250
+    description: Length of one data bit.
+
+  t0h-ns:
+    type: int
+    default: 375
+    description: High time of a 0 bit.
+
+  t1h-ns:
+    type: int
+    default: 750
+    description: High time of a 1 bit.
+
+  reset-delay:
+    type: int
+    default: 300
+    description: |
+      Latch (reset) time in microseconds, sent as low bytes after every
+      frame. The WS2805 needs at least 280 us.

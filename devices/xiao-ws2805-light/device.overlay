@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * BTF-LIGHTING WS2805 RGB + CCT strip, 24 V, 60 LEDs/m, about 4.2 m. One
+ * WS2805 drives a 10 cm segment of 6 LEDs; this strip has 42 (counted with
+ * "light markers"), so it is 42 pixels. Whites 3000 K and
+ * 6500 K, 0.3 W per LED.
+ *
+ * Data on D10 (P1.15), clocked out by SPIM2. The strip only uses MOSI, but
+ * the nRF SPIM does not run without an SCK pin (a transfer starts and never
+ * sends a byte), so SCK goes to D8 (P1.13): leave D8 unconnected, it toggles
+ * at 8 MHz while frames are sent. D10 uses high drive for clean edges into
+ * the strip's DI and BI inputs. The strip reads 3.3 V directly; if yours
+ * doesn't, add a 3.3 V -> 5 V level shifter such as a 74AHCT1G125.
+ */
+
+&pinctrl {
+	spi2_ws2805: spi2_ws2805 {
+		group1 {
+			psels = <NRF_PSEL(SPIM_MOSI, 1, 15)>;
+			nordic,drive-mode = <NRF_DRIVE_H0H1>;
+		};
+		group2 {
+			psels = <NRF_PSEL(SPIM_SCK, 1, 13)>;
+		};
+	};
+};
+
+&spi2 {
+	compatible = "nordic,nrf-spim";
+	status = "okay";
+	/* Same state for sleep: the data line must stay driven low. */
+	pinctrl-0 = <&spi2_ws2805>;
+	pinctrl-1 = <&spi2_ws2805>;
+	pinctrl-names = "default", "sleep";
+
+	strip: ws2805@0 {
+		compatible = "worldsemi,ws2805-spi";
+		reg = <0>;
+		/* 125 ns per SPI bit: 1.25 us per data bit (800 kbit/s), 0 = 375 ns
+		 * high, 1 = 750 ns high. 42 pixels take 2.1 ms, so frames run at
+		 * the light's 200 frames/s. */
+		spi-max-frequency = <8000000>;
+		bit-period-ns = <1250>;
+		t0h-ns = <375>;
+		t1h-ns = <750>;
+		chain-length = <42>;
+	};
+};
+
+/ {
+	light: light {
+		compatible = "zephome,rgbcct-light";
+		led-strip = <&strip>;
+		/* Byte position of R, G, B, cold white, warm white in each pixel.
+		 * The BTF WS2805 strip sends G, R, B, WW, CW. Check with
+		 * "light raw 255 0 0 0 0" on the shell (should be red). */
+		channel-offsets = <1 0 2 4 3>;
+
+		cold-white-kelvin = <6500>;
+		warm-white-kelvin = <3000>;
+		/* Colour temperature range offered over Matter: exactly the two
+		 * white LEDs, 6500 K (153 mireds) to 3000 K (333 mireds). */
+		min-mireds = <153>;
+		max-mireds = <333>;
+
+		/*
+		 * Current limiter, per pixel (a 6-LED segment). Measured at the wall
+		 * with each channel at full on all 42 segments, minus the 6.75 W
+		 * baseline, divided by 24 V and 42: R 19.3 W, G 18.9 W, B 18.25 W,
+		 * CW 19.15 W, WW 19.0 W; both whites at half added up to one at
+		 * full. Idle is the whole baseline (supply, XIAO and strip idle).
+		 * Wall power includes the supply's losses, so these overstate the
+		 * 24 V current by about 10 %. All five at full is about 95 W
+		 * (0.3 W per LED, as specified), 3.9 A: more than the supply.
+		 *
+		 * max-current-ma: about 85-90 % of the 24 V supply's rated current,
+		 * minus anything else it powers. The supply is 24 V 3 A, so 2600 mA
+		 * (87 %).
+		 */
+		max-current-ma = <2600>;
+		channel-current-ua = <19200 18800 18200 19000 18900>;
+		idle-current-ua = <6700>;
+	};
+};

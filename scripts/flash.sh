@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
-# Copy the UF2 image to the XIAO's bootloader drive (double-tap reset to mount it).
+# Flash MCUboot and the signed application over SWD with pyOCD, through a
+# CMSIS-DAP probe such as a Raspberry Pi Pico running debugprobe.
+#   flash.sh <build dir> [erase]
+# "erase" erases the whole chip first. It is needed once, to remove the stock
+# UF2 bootloader, and it also erases the Matter fabrics (the device has to be
+# commissioned again). Otherwise only the sectors being written are erased.
+#
+# pyOCD writes UICR.APPROTECT = HwDisabled on chips with hardened access port
+# protection, so the debug port stays open after the firmware boots.
 set -euo pipefail
-uf2=build/zephome/app/zephyr/zephyr.uf2
-[[ -f "$uf2" ]] || { echo "Run just build first" >&2; exit 1; }
+build_dir=${1:-build/zephome}
+erase=${2:-}
+images=("$build_dir/mcuboot/zephyr/zephyr.hex" "$build_dir/app/zephyr/zephyr.signed.hex")
+for f in "${images[@]}"; do
+    [[ -f "$f" ]] || { echo "No $f, run just build first" >&2; exit 1; }
+done
 
-mountpoint=${1:-}
-if [[ -z "$mountpoint" ]]; then
-    drives=()
-    for info in /Volumes/*/INFO_UF2.TXT; do
-        [[ -f "$info" ]] && drives+=("$(dirname "$info")")
-    done
-    case ${#drives[@]} in
-        0) echo "No UF2 bootloader drive found. Double-tap reset on the XIAO." >&2; exit 1 ;;
-        1) mountpoint=${drives[0]} ;;
-        *) echo "Several UF2 drives found, pass one: ${drives[*]}" >&2; exit 1 ;;
-    esac
-fi
-[[ -f "$mountpoint/INFO_UF2.TXT" ]] || { echo "$mountpoint is not a UF2 bootloader drive" >&2; exit 1; }
+# The chip erase is its own pyOCD session: it also clears UICR, and the
+# session that flashes writes UICR.APPROTECT again when it connects.
+case $erase in
+    "") ;;
+    erase) echo "Erasing the whole chip"; pyocd erase --target nrf52840 --chip ;;
+    *) echo "Unknown option: $erase (expected: erase)" >&2; exit 1 ;;
+esac
 
-echo "Flashing $uf2 to $mountpoint"
-cp -X "$uf2" "$mountpoint/"
-sync
+echo "Flashing ${images[*]}"
+pyocd load --target nrf52840 --erase sector "${images[@]}"

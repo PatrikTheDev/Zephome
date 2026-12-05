@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig ZEPHOME_LIGHT
+	bool "Zephome light engine"
+	depends on CPP
+	depends on DT_HAS_ZEPHOME_RGBCCT_LIGHT_ENABLED
+	select LED_STRIP
+	help
+	  Colour model, transition engine and output thread for an RGB + CCT
+	  light described by a zephome,rgbcct-light devicetree node.
+
+if ZEPHOME_LIGHT
+
+config ZEPHOME_LIGHT_FRAME_RATE
+	int "Output frame rate (Hz)"
+	default 200
+	range 30 500
+	help
+	  Frames per second while the light is changing. Long strips are
+	  limited by their transfer time (50 us per pixel at 800 kbit/s, so
+	  about 66 frames/s for 300 pixels), and the thread runs slower then.
+
+config ZEPHOME_LIGHT_DEFAULT_FADE_MS
+	int "Fade time for instant changes (ms)"
+	default 400
+	range 0 5000
+	help
+	  Commands with no transition time (most taps in a phone app) fade over
+	  this time with ease-in/ease-out, like Philips Hue's default. 0 makes
+	  them instant.
+
+choice ZEPHOME_LIGHT_DITHER
+	prompt "Dithering"
+	default ZEPHOME_LIGHT_DITHER_SPATIAL
+	help
+	  The WS2805 has 8 bits per channel. Dithering shows the fractional
+	  part between two steps while the light moves. In every mode a lit
+	  light's brightest channel is at least one step, so the whole strip
+	  switches on and off at once, and a still light glides to whole steps
+	  over 200 ms and holds them: every pixel matches and nothing flickers.
+	  The shell's "light dither" switches the mode until reboot.
+
+config ZEPHOME_LIGHT_DITHER_NONE
+	bool "None"
+	help
+	  Every pixel shows the rounded value, so fades move in whole steps
+	  with the strip together.
+
+config ZEPHOME_LIGHT_DITHER_SPATIAL
+	bool "Spatial"
+	help
+	  While moving, a channel's fractional part drives that share of the
+	  pixels one step higher, spread evenly along the strip. Never
+	  flickers; on strips with long segments, single segments show
+	  switching during fades.
+
+config ZEPHOME_LIGHT_DITHER_TEMPORAL
+	bool "Temporal"
+	help
+	  While moving, every pixel shows the same value, alternating between
+	  the two neighbouring steps from frame to frame. Low levels can show
+	  as pulsing.
+
+endchoice
+
+config ZEPHOME_LIGHT_THREAD_PRIORITY
+	int "Output thread priority"
+	default 0
+	help
+	  Must be higher (numerically lower) than the Matter thread, so frames
+	  keep coming while Matter does long crypto operations.
+
+config ZEPHOME_LIGHT_THREAD_STACK_SIZE
+	int "Output thread stack size"
+	default 1536
+
+config ZEPHOME_LIGHT_SHELL
+	bool "Light shell commands"
+	default y
+	depends on SHELL
+	help
+	  "light raw", "light auto" and "light status" for bring-up: check the
+	  channel order and measure the LEDs.
+
+module = ZEPHOME_LIGHT
+module-str = zephome light
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # ZEPHOME_LIGHT

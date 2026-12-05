@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  An RGB + cold white + warm white light, driven by an LED strip whose
+  pixels carry five channels (for example WS2805).
+
+  The light engine converts every colour request (hue/saturation, CIE xy,
+  colour temperature) to a chromaticity and then to the five channel drives,
+  using the calibration below. Better calibration gives more accurate
+  colours, but the defaults are typical for RGBCCT strips.
+
+  Chromaticities are CIE 1931 x/y multiplied by 10000. Luminous fluxes are
+  relative, in any unit, measured or estimated with each channel at 100 %.
+
+compatible: "zephome,rgbcct-light"
+
+properties:
+  led-strip:
+    type: phandle
+    required: true
+    description: The LED strip device that drives this light.
+
+  channel-offsets:
+    type: array
+    default: [0, 1, 2, 3, 4]
+    description: |
+      Byte offset within a pixel, in wire order, of the red, green, blue,
+      cold white and warm white channels (in that order). For a strip that
+      sends G, R, B, WW, CW use <1 0 2 4 3>.
+
+  red-xy:
+    type: array
+    default: [6900, 3000]
+  green-xy:
+    type: array
+    default: [1700, 7000]
+  blue-xy:
+    type: array
+    default: [1350, 400]
+
+  cold-white-kelvin:
+    type: int
+    default: 6500
+  warm-white-kelvin:
+    type: int
+    default: 2700
+
+  cold-white-xy:
+    type: array
+    description: Measured chromaticity of the cold white LED. Defaults to the Planckian locus at cold-white-kelvin.
+  warm-white-xy:
+    type: array
+    description: Measured chromaticity of the warm white LED. Defaults to the Planckian locus at warm-white-kelvin.
+
+  luminous-flux:
+    type: array
+    default: [30, 60, 10, 100, 100]
+    description: Relative luminous flux of red, green, blue, cold white and warm white at full drive.
+
+  min-mireds:
+    type: int
+    default: 153
+    description: Coldest colour temperature offered over Matter (153 = 6500 K).
+  max-mireds:
+    type: int
+    default: 500
+    description: |
+      Warmest colour temperature offered over Matter (500 = 2000 K).
+      Temperatures outside the two whites are reached by adding RGB.
+
+  min-brightness-permille:
+    type: int
+    default: 4
+    description: |
+      Light output at the lowest Matter level (1), in permille of full
+      output. Lower is dimmer, but at 8 bits per channel the very lowest
+      levels rely more on dithering.
+
+  hs-srgb:
+    type: boolean
+    description: |
+      Treat Matter hue/saturation as plain sRGB. By default saturation is
+      stretched so 100 % reaches the edge of the LEDs' own gamut, which
+      gives the deep colours people expect from a coloured light.
+
+  ct-whites-only:
+    type: boolean
+    description: |
+      In colour temperature mode, between the two white LEDs' temperatures,
+      mix only the white channels. By default the RGB channels make a small
+      correction to put the mix exactly on the black-body curve.
+
+  max-current-ma:
+    type: int
+    description: |
+      Current limiter (like WLED's): the strip's supply budget in mA. The
+      firmware estimates the strip's current from the channel outputs and
+      scales all channels down together when it would go over, so the
+      colour stays the same. Set it to about 85-90 % of the supply's rated
+      current, minus anything else on the same supply. Must be > 0; leave
+      it out to disable the limiter. Needs channel-current-ua and
+      idle-current-ua.
+
+  channel-current-ua:
+    type: array
+    description: |
+      Supply current of one pixel's red, green, blue, cold white and warm
+      white channel at full drive, in microamps. Measure the whole strip
+      with "light raw" one channel at a time and divide by the pixel count.
+
+  idle-current-ua:
+    type: int
+    description: Supply current of one pixel with all channels off, in microamps.

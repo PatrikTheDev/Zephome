@@ -1,4 +1,7 @@
 build/
 .cache/
 .vscode/.browse*
-app/src/default_zap/zap-generated/
+zap-generated/
+
+# MCUboot signing keys (just keygen). Back them up elsewhere.
+/keys/

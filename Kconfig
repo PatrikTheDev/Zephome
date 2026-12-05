@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menu "Zephome"
+
+rsource "drivers/Kconfig"
+rsource "lib/Kconfig"
+rsource "matter/Kconfig"
+
+endmenu
