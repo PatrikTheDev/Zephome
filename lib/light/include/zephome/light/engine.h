@@ -91,6 +91,8 @@ public:
 private:
 	struct Group {
 		int64_t last_change_us = INT64_MIN / 2;
+		/* The ramp is an isolated fade (not a server-run stream). */
+		bool fading = false;
 	};
 
 	template <int N>

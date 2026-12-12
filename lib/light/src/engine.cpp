@@ -17,9 +17,6 @@ constexpr float kPi = 3.14159265358979f;
 constexpr float kDark = 1e-4f;
 constexpr int64_t kEffectEdgeUs = 150000;
 constexpr int64_t kForever = INT64_MAX / 4;
-/* Updates closer than this come from one Matter action (one command and the
- * timer events it schedules straight away). */
-constexpr int64_t kSameActionUs = 50000;
 /* A step bigger than this is a jump, not part of a server-run transition
  * (Level Control moves one level, about 0.004, per step). */
 constexpr float kBigStep = 0.02f;
@@ -74,6 +71,7 @@ void Engine::Plan(Ramp<N> &ramp, Group &group, const typename Ramp<N>::Vec &targ
 		/* First waypoint of a transition the server runs: ease into the
 		 * stream, arriving at the stream's speed. */
 		duration = std::min(transition_us, kFirstStepUs);
+		group.fading = false;
 
 		const float duration_s = static_cast<float>(std::max(duration, config_.min_ramp_us)) * 1e-6f;
 
@@ -83,6 +81,7 @@ void Engine::Plan(Ramp<N> &ramp, Group &group, const typename Ramp<N>::Vec &targ
 	} else if (gap >= config_.stream_gap_us) {
 		/* Isolated change: ease in and out over the default fade. */
 		duration = config_.default_fade_us;
+		group.fading = true;
 	} else {
 		/* Part of a stream: reach this waypoint a little after the next
 		 * one is due, and carry the stream's speed through it. */
@@ -98,17 +97,30 @@ void Engine::Plan(Ramp<N> &ramp, Group &group, const typename Ramp<N>::Vec &targ
 			distance = std::max(distance, std::fabs(target[i] - pos[i]));
 		}
 
-		/* Don't cut a running fade short; land the new target with it.
-		 * That is the case for a big jump within one Matter action (On:
-		 * minimum level, then the on level a few ms later), and when the
-		 * output is still far behind a stream that follows a fade. */
 		const int64_t remaining = ramp.End() - now_us;
-		const bool same_action_jump = gap < kSameActionUs && step > kBigStep;
 		const bool far_behind = distance > kFarBehindSteps * step;
 
-		if (remaining > duration && (same_action_jump || far_behind)) {
-			duration = remaining;
+		if (group.fading && remaining > 0 && step > kBigStep && transition_us <= 0) {
+			/* A jump while an isolated fade runs, such as On: the minimum
+			 * level, then the on level once the level server's timer
+			 * fires. How late that comes depends on what else the Matter
+			 * thread is doing (the command response, reports to every
+			 * subscriber), so don't time it: retarget the fade. Land with
+			 * it, but no faster than a default fade over the distance
+			 * left, so a late second update can't turn it into a flash. */
+			const int64_t floor =
+				static_cast<int64_t>(static_cast<float>(config_.default_fade_us) * std::min(distance, 1.0f));
+
+			duration = std::max(remaining, floor);
 			end_vel = {};
+		} else {
+			group.fading = false;
+			/* Don't cut a running fade short when the output is still
+			 * far behind a stream that follows it; land with it. */
+			if (remaining > duration && far_behind) {
+				duration = remaining;
+				end_vel = {};
+			}
 		}
 	}
 	duration = std::max(duration, config_.min_ramp_us);

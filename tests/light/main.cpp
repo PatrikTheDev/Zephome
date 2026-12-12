@@ -370,6 +370,33 @@ void TestOnSequenceIsOneFade()
 	CHECK(std::fabs(B(sim.frames[80]) - 1.0f) < 1e-3f, "full at 400 ms: %f", B(sim.frames[80]));
 }
 
+void TestLateOnLevelIsOneFade()
+{
+	/* The on level can come well after the minimum level when the Matter
+	 * thread is busy (command response, reports to several controllers).
+	 * Must still be one fade, not a hold at the minimum and then a flash. */
+	for (const int64_t gap : { 60000, 120000, 200000, 350000 }) {
+		Sim sim;
+		sim.engine.Submit(sim.White(0.0f), 0);
+		sim.RunUntil(1000000);
+		sim.frames.clear();
+
+		const int64_t t0 = sim.now;
+		sim.engine.Submit(sim.White(0.0361f), t0);
+		sim.RunUntil(t0 + gap);
+		sim.engine.Submit(sim.White(1.0f), sim.now);
+		sim.RunUntil(t0 + 1500000);
+
+		float max_step = 0;
+		for (size_t i = 1; i < sim.frames.size(); i++) {
+			max_step = std::max(max_step, B(sim.frames[i]) - B(sim.frames[i - 1]));
+		}
+		CHECK(max_step < 0.025f, "gap %lld ms: no sudden rise (max per-frame rise %f)",
+		      static_cast<long long>(gap / 1000), max_step);
+		CHECK(B(sim.frames.back()) == 1.0f, "gap %lld ms: reaches full", static_cast<long long>(gap / 1000));
+	}
+}
+
 void TestModeSwitchCrossfades()
 {
 	/* Red (HS mode) to a white (CT mode) over 1 s. The Matter server starts
@@ -591,6 +618,7 @@ int main()
 	TestLevelStreamIsSteady();
 	TestOffSequenceIsOneFade();
 	TestOnSequenceIsOneFade();
+	TestLateOnLevelIsOneFade();
 	TestModeSwitchCrossfades();
 	TestColorWhileOffSnaps();
 	TestIdentify();

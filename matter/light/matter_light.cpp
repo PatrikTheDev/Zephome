@@ -61,6 +61,17 @@ bool mode_known;
 ColorModeEnum shown_mode;
 /* Chromaticity of the last state sent to the light. */
 light::Xy shown_xy;
+/* On as the level server runs it: OnOff goes on, then CurrentLevel drops to
+ * the minimum and a timer moves it to the on level. That timer can fire
+ * well after the first commit, so the light would start fading towards the
+ * minimum and only later learn where it is going. The level it will reach
+ * is known when OnOff changes (OnLevel, or CurrentLevel, which still holds
+ * the level from before the Off), so remember it and aim there at once. */
+bool shown_on;
+bool on_level_pending;
+/* CurrentLevel when OnOff went on, and where On will take it. */
+uint8_t level_at_on;
+uint8_t on_level;
 
 float HueDegrees(uint8_t hue)
 {
@@ -195,7 +206,28 @@ void Commit()
 	shown_mode = mode;
 	mode_known = true;
 
-	target.brightness = on ? light::LevelToBrightness(level.IsNull() ? 254 : level.Value()) : 0.0f;
+	uint8_t shown_level = level.IsNull() ? 254 : level.Value();
+
+	if (on_level_pending) {
+		on_level_pending = false;
+
+		uint8_t min_level = 1;
+		uint16_t on_off_transition = 0;
+
+		LevelControl::Attributes::MinLevel::Get(kEp, &min_level);
+		LevelControl::Attributes::OnOffTransitionTime::Get(kEp, &on_off_transition);
+
+		/* Only when the level dropped to the minimum after OnOff went on
+		 * (the On command; MoveToLevelWithOnOff leaves it alone), and
+		 * only for an instant On: with an On/Off transition time the
+		 * server streams the levels and the light follows them. */
+		if (on && on_off_transition == 0 && shown_level == min_level && level_at_on != min_level) {
+			shown_level = on_level;
+		}
+	}
+
+	shown_on = on;
+	target.brightness = on ? light::LevelToBrightness(shown_level) : 0.0f;
 	target.color_mode = to_underlying(mode);
 	target.brightness_transition_us = level_remaining * kDecisecondUs;
 	target.color_transition_us = color_remaining * kDecisecondUs;
@@ -283,6 +315,21 @@ void MatterPostAttributeChangeCallback(const ConcreteAttributePath &path, uint8_
 	switch (path.mClusterId) {
 	case OnOff::Id:
 		if (path.mAttributeId == OnOff::Attributes::OnOff::Id) {
+			const bool on = *value != 0;
+
+			/* Called before the level server's On handling has
+			 * touched CurrentLevel. */
+			if (on && !shown_on) {
+				DataModel::Nullable<uint8_t> level;
+				DataModel::Nullable<uint8_t> configured;
+
+				LevelControl::Attributes::CurrentLevel::Get(kEp, level);
+				LevelControl::Attributes::OnLevel::Get(kEp, configured);
+				on_level_pending = !level.IsNull();
+				level_at_on = level.IsNull() ? 0 : level.Value();
+				on_level = configured.IsNull() ? level_at_on : configured.Value();
+			}
+			shown_on = on;
 			ScheduleCommit();
 		}
 		break;
