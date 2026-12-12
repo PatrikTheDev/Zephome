@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Pins driven low from the first instructions after a reset, before any
+  driver owns them.
+
+  After a reset the nRF52840 releases every pin, so a data line into an LED
+  strip floats until its driver starts, and MCUboot's slot swap during an
+  update can take tens of seconds. Noise on the floating line can clock
+  garbage into the pixels. Pins listed here are driven low (their idle
+  level) in MCUboot and again early in the application, so the strip keeps
+  showing its last frame through the reboot.
+
+  Put the node in the device's boot.overlay, which the build passes to both
+  MCUboot and the application.
+
+  Example:
+
+    boot-hold-low {
+      compatible = "zephome,boot-hold-low";
+      gpios = <&gpio1 15 GPIO_ACTIVE_HIGH>;
+    };
+
+compatible: "zephome,boot-hold-low"
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true
+    description: Pins to drive low. The flags are ignored.

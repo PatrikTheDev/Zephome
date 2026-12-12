@@ -12,6 +12,14 @@
  *
  * QSPI flash (P25Q16H, 2 MiB):
  *   0x00000  image-1         960 KiB  (OTA download slot)
+ *
+ * RAM (256 KiB): the last 1 KiB is left out of both images' RAM and is not
+ * cleared at boot. It survives soft, watchdog and pin resets (not a power
+ * cycle) and holds what the light shows, so a reboot (an update, a crash)
+ * continues the output instead of starting dark. Each area carries a magic
+ * and a CRC, so after a power cycle it reads as empty.
+ *   0x2003fc00  light-state         64 B  (light engine output)
+ *   0x2003fc40  matter-light-state  64 B  (Matter light attributes)
  */
 
 /delete-node/ &{/soc/flash-controller@4001e000/flash@0/partitions};
@@ -19,7 +27,45 @@
 / {
 	chosen {
 		nordic,pm-ext-flash = &p25q16h;
+		zephome,light-state = &light_state;
+		zephome,matter-light-state = &matter_light_state;
 	};
+
+	sram@2003fc00 {
+		compatible = "zephyr,memory-region", "mmio-sram";
+		reg = <0x2003fc00 DT_SIZE_K(1)>;
+		zephyr,memory-region = "RetainedMem";
+		status = "okay";
+
+		retainedmem {
+			compatible = "zephyr,retained-ram";
+			status = "okay";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			light_state: retention@0 {
+				compatible = "zephyr,retention";
+				status = "okay";
+				reg = <0x0 0x40>;
+				prefix = [5a 4c];
+				checksum = <4>;
+			};
+
+			matter_light_state: retention@40 {
+				compatible = "zephyr,retention";
+				status = "okay";
+				reg = <0x40 0x40>;
+				prefix = [5a 4d];
+				checksum = <4>;
+			};
+		};
+	};
+};
+
+/* Both MCUboot and the app use this layout, so neither touches the
+ * retained area. */
+&sram0 {
+	reg = <0x20000000 DT_SIZE_K(255)>;
 };
 
 &flash0 {

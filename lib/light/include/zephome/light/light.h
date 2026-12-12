@@ -25,6 +25,10 @@ uint16_t MaxMireds();
 /* Matter level (1..254) to perceptual brightness (see Target). */
 float LevelToBrightness(uint8_t level);
 
+/* True when this boot continued the previous boot's output (a warm reset
+ * with ZEPHOME_LIGHT_RETAIN), false when it started dark. */
+bool Resumed();
+
 void Submit(const Target &target);
 void StartEffect(Effect effect);
 void StopEffect(bool finish);

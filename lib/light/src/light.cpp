@@ -4,6 +4,13 @@
  * Output thread: renders the engine at a fixed frame rate while anything is
  * moving, limits the supply current, dithers each channel to the strip's 8
  * bits, and sleeps when the light is still.
+ *
+ * With ZEPHOME_LIGHT_RETAIN, the state behind every frame is kept in
+ * retained RAM. The strip latches its last frame and holds it while the
+ * firmware reboots, so after a warm reset the engine resumes from that state
+ * and the first frame repeats what is already on show: an update or a crash
+ * doesn't flicker the light. A run of quick resets (a crash loop) starts
+ * dark instead, as after a power cycle.
  */
 
 #include <zephome/light/light.h>
@@ -15,6 +22,9 @@
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
+#ifdef CONFIG_ZEPHOME_LIGHT_RETAIN
+#include <zephyr/retention/retention.h>
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -90,6 +100,38 @@ Mix last_output;
 float last_current_ma;
 float last_limit_scale = 1.0f;
 
+/* Set once by Init(). */
+bool resumed;
+
+#ifdef CONFIG_ZEPHOME_LIGHT_RETAIN
+#define RETAINED_NODE DT_CHOSEN(zephome_light_state)
+
+const struct device *const retained_dev = DEVICE_DT_GET(RETAINED_NODE);
+
+/* Bump when the layout changes: an old layout reads as empty. */
+constexpr uint8_t kRetainedVersion = 1;
+constexpr int64_t kStableUs = CONFIG_ZEPHOME_LIGHT_RETAIN_STABLE_S * 1000000LL;
+
+/* The engine state behind the frame on the strip (see Frame). */
+struct Retained {
+	uint8_t version;
+	/* Resets in a row, each after less than kStableUs of uptime. */
+	uint8_t quick_resets;
+	uint8_t color_mode;
+	uint8_t reserved;
+	float brightness;
+	float mix[kNumChannels];
+};
+
+static_assert(sizeof(Retained) <= DT_REG_SIZE(RETAINED_NODE) - DT_PROP_LEN_OR(RETAINED_NODE, prefix, 0) -
+					   DT_PROP(RETAINED_NODE, checksum),
+	      "zephome,light-state retention area too small");
+
+/* Init(), then the output thread only. */
+Retained record;
+bool record_error_logged;
+#endif
+
 /* Output thread only. */
 PowerConfig power;
 uint8_t wire[kPixels * kNumChannels];
@@ -108,6 +150,9 @@ struct {
 	uint16_t from[kNumChannels];
 	uint16_t to[kNumChannels];
 } settle;
+/* After a warm reset the strip already shows the settled frame: the first
+ * still frame starts settled, not with a glide from the unrounded values. */
+bool start_settled;
 
 /*
  * Below the first whole step the strip can only dither, and on segmented
@@ -160,6 +205,79 @@ int64_t NowUs()
 	return k_ticks_to_us_floor64(k_uptime_ticks());
 }
 
+#ifdef CONFIG_ZEPHOME_LIGHT_RETAIN
+void WriteRecord()
+{
+	const int err = retention_write(retained_dev, 0, reinterpret_cast<const uint8_t *>(&record), sizeof(record));
+
+	if (err && !record_error_logged) {
+		LOG_ERR("Retained light state write failed: %d", err);
+		record_error_logged = true;
+	}
+}
+
+/* Called from Init(), before the output thread starts. */
+void ResumeRetained()
+{
+	if (!device_is_ready(retained_dev)) {
+		LOG_ERR("Retention area %s not ready, starting dark", retained_dev->name);
+		return;
+	}
+
+	Retained prev{};
+	const bool valid = retention_is_valid(retained_dev) == 1 &&
+			   retention_read(retained_dev, 0, reinterpret_cast<uint8_t *>(&prev), sizeof(prev)) == 0 &&
+			   prev.version == kRetainedVersion;
+
+	record = {};
+	record.version = kRetainedVersion;
+
+	if (!valid) {
+		/* Power-on: the strip starts dark too. */
+		WriteRecord();
+		return;
+	}
+
+	record.quick_resets = static_cast<uint8_t>(std::min(prev.quick_resets + 1, 255));
+
+	if (record.quick_resets >= CONFIG_ZEPHOME_LIGHT_RETAIN_MAX_QUICK_RESETS) {
+		LOG_ERR("%u quick resets in a row: starting dark", record.quick_resets);
+		WriteRecord();
+		return;
+	}
+
+	Mix mix;
+
+	std::copy(std::begin(prev.mix), std::end(prev.mix), mix.begin());
+	engine.Resume(prev.brightness, mix, prev.color_mode);
+	record.color_mode = prev.color_mode;
+	record.brightness = prev.brightness;
+	std::copy(std::begin(prev.mix), std::end(prev.mix), std::begin(record.mix));
+	resumed = true;
+	start_settled = true;
+	WriteRecord();
+	LOG_INF("Warm reset: continuing the output (quick reset %u in a row)", record.quick_resets);
+}
+
+/* Output thread: keep the state behind the frame just sent. */
+void Retain(const Frame &frame, int64_t now_us)
+{
+	Retained next = record;
+
+	next.color_mode = frame.color_mode;
+	next.brightness = frame.brightness;
+	std::copy(frame.mix.begin(), frame.mix.end(), std::begin(next.mix));
+	if (next.quick_resets && now_us >= kStableUs) {
+		next.quick_resets = 0;
+	}
+	if (memcmp(&next, &record, sizeof(next)) == 0) {
+		return;
+	}
+	record = next;
+	WriteRecord();
+}
+#endif
+
 int Init()
 {
 	k_mutex_init(&lock);
@@ -202,6 +320,10 @@ int Init()
 			dither[p * kNumChannels + c] = static_cast<uint8_t>((phase - static_cast<long>(phase)) * 256.0);
 		}
 	}
+
+#ifdef CONFIG_ZEPHOME_LIGHT_RETAIN
+	ResumeRetained();
+#endif
 
 	power.pixels = kPixels;
 #if DT_NODE_HAS_PROP(LIGHT_NODE, max_current_ma)
@@ -292,7 +414,7 @@ bool Output(const Frame &frame, const uint8_t *raw, Dither mode, int64_t now_us)
 		if (!settle.valid || memcmp(settle.from, lifted, sizeof(lifted)) != 0) {
 			memcpy(settle.from, lifted, sizeof(lifted));
 			RoundSteps(lifted, settle.to);
-			settle.start_us = now_us;
+			settle.start_us = start_settled ? now_us - kSettleUs : now_us;
 			settle.valid = true;
 		}
 
@@ -340,11 +462,18 @@ bool Output(const Frame &frame, const uint8_t *raw, Dither mode, int64_t now_us)
 		}
 	}
 
+	start_settled = false;
+
 	const int err = led_strip_update_channels(strip, wire, sizeof(wire));
 
 	if (err) {
 		LOG_ERR("Strip update failed: %d", err);
 	}
+#ifdef CONFIG_ZEPHOME_LIGHT_RETAIN
+	else {
+		Retain(frame, now_us);
+	}
+#endif
 
 	k_mutex_lock(&lock, K_FOREVER);
 	last_output = out;
@@ -402,6 +531,11 @@ void OutputThread(void *, void *, void *)
 }
 
 } // namespace
+
+bool Resumed()
+{
+	return resumed;
+}
 
 const ColorModel &Model()
 {

@@ -20,7 +20,9 @@ namespace zephome::matter {
 constexpr chip::EndpointId kLightEndpoint = 1;
 
 /* Call from the Matter server's post-init hook: installs deferred
- * persistence, so transitions don't write flash on every step. */
+ * persistence, so transitions don't write flash on every step, and after a
+ * warm reset the light continued through, puts back the attributes it was
+ * showing (the servers' startup behaviour is for power-up). */
 CHIP_ERROR LightPostServerInit();
 
 /* Call once the server has started: shows the restored state. */

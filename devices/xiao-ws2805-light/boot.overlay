@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * Devicetree shared by MCUboot and the application.
+ *
+ * The strip's data line (D10, P1.15) is driven low from the first
+ * instructions after a reset, so it doesn't float while MCUboot runs (an
+ * update's slot swap takes tens of seconds) and the strip keeps its last
+ * frame through a reboot. The SPI driver takes the pin over later and
+ * idles it low too.
+ */
+
+/ {
+	boot-hold-low {
+		compatible = "zephome,boot-hold-low";
+		gpios = <&gpio1 15 GPIO_ACTIVE_HIGH>;
+	};
+};

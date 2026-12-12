@@ -605,6 +605,52 @@ void TestCurrentLimiter()
 
 } // namespace
 
+void TestResumeContinuesOutput()
+{
+	/* Before a warm reset: a still, lit light. */
+	Sim before;
+	before.engine.Submit(before.White(0.6f, 300), 0);
+	before.RunUntil(1000000);
+	const Frame shown = before.frames.back();
+
+	/* After it: resume from that frame. The first frames are the same
+	 * output, and the same state submitted again changes nothing. */
+	Sim after;
+	after.engine.Resume(shown.brightness, shown.mix, shown.color_mode);
+	after.RunUntil(20000);
+	after.engine.Submit(after.White(0.6f, 300), after.now);
+	after.RunUntil(500000);
+
+	float worst = 0;
+	bool animating = false;
+	for (const Frame &f : after.frames) {
+		for (int c = 0; c < kNumChannels; c++) {
+			worst = std::max(worst, std::fabs(f.output[c] - shown.output[c]));
+		}
+		animating |= f.animating;
+	}
+	CHECK(worst < 1e-6f, "resumed output matches (worst %g)", worst);
+	CHECK(!animating, "resumed light stays still");
+
+	/* A different state afterwards fades from the resumed one, not from
+	 * dark. */
+	after.frames.clear();
+	after.engine.Submit(after.White(0.3f, 300), after.now);
+	after.RunUntil(after.now + 1000000);
+	CHECK(B(after.frames[0]) > 0.59f, "fade starts at the resumed level: %f", B(after.frames[0]));
+	CHECK(std::fabs(B(after.frames.back()) - 0.3f) < 1e-3f, "and reaches the new one");
+	CHECK(MaxFrameJump(after.frames) < 0.03f, "smoothly (worst %f)", MaxFrameJump(after.frames));
+
+	/* Resumed dark: turning on fades in, in the requested colour. */
+	Sim dark;
+	dark.engine.Resume(0.0f, Mix{}, 0);
+	dark.engine.Submit(dark.White(0.8f, 200), 0);
+	dark.RunUntil(1000000);
+	CHECK(B(dark.frames[0]) < 0.01f, "resumed dark starts dark");
+	CHECK(std::fabs(dark.frames.back().mix[kColdWhite] - dark.model.FromMireds(200)[kColdWhite]) < 1e-5f,
+	      "in the requested colour");
+}
+
 int main()
 {
 	TestPlanckianAndMcCamy();
@@ -619,6 +665,7 @@ int main()
 	TestOffSequenceIsOneFade();
 	TestOnSequenceIsOneFade();
 	TestLateOnLevelIsOneFade();
+	TestResumeContinuesOutput();
 	TestModeSwitchCrossfades();
 	TestColorWhileOffSnaps();
 	TestIdentify();

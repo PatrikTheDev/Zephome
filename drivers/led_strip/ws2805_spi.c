@@ -186,13 +186,14 @@ static int ws2805_spi_init(const struct device *dev)
 
 	k_mutex_init(&data->lock);
 
-	/* Latch an all-off frame so the strip starts dark. */
-	struct bit_writer w = frame_start(cfg);
-
-	for (size_t i = 0; i < cfg->length * WS2805_CHANNELS; i++) {
-		put_byte(cfg, data, &w, 0);
-	}
-	return transmit(dev, &w);
+	/*
+	 * No frame at init. The pixels latch their last frame and hold it as
+	 * long as they are powered, so after a reboot (an update, a crash) the
+	 * strip still shows what it showed before. Blanking it here would
+	 * flash it off; the first frame is the user's call (after a power
+	 * cycle the strip starts dark anyway).
+	 */
+	return 0;
 }
 
 static DEVICE_API(led_strip, ws2805_spi_api) = {

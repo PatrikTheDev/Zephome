@@ -71,8 +71,12 @@ enum class Effect : uint8_t {
 struct Frame {
 	/* Linear output per channel, 0..1. */
 	Mix output{};
-	/* Brightness before the perceptual curve, for logging. */
+	/* Brightness before the perceptual curve (effects included), and the
+	 * normalised colour mix and mode on show: with Engine::Resume() they
+	 * reproduce this frame. */
 	float brightness = 0.0f;
+	Mix mix{};
+	uint8_t color_mode = 0;
 	/* False when the output will not change until the next Submit(). */
 	bool animating = false;
 };
@@ -80,6 +84,11 @@ struct Frame {
 class Engine {
 public:
 	void Configure(const EngineConfig &config) { config_ = config; }
+
+	/* Continue from a frame rendered before a reset (its brightness, mix
+	 * and colour mode) instead of starting dark: the next Submit() moves
+	 * from there like from any still light. Call before the first Submit(). */
+	void Resume(float brightness, const Mix &mix, uint8_t color_mode);
 
 	void Submit(const Target &target, int64_t now_us);
 	void StartEffect(Effect effect, int64_t now_us);

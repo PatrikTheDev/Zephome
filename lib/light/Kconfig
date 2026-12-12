@@ -63,6 +63,41 @@ config ZEPHOME_LIGHT_DITHER_TEMPORAL
 
 endchoice
 
+DT_CHOSEN_ZEPHOME_LIGHT_STATE := zephome,light-state
+
+config ZEPHOME_LIGHT_RETAIN
+	bool "Keep the output through warm resets"
+	default y
+	depends on $(dt_chosen_enabled,$(DT_CHOSEN_ZEPHOME_LIGHT_STATE))
+	select RETAINED_MEM
+	select RETENTION
+	help
+	  Keeps what the light shows in retained RAM (the zephome,light-state
+	  chosen retention area). After a soft, watchdog or pin reset (an
+	  update, a crash) the light continues from there instead of starting
+	  dark; the strip holds its last frame meanwhile, so nothing flickers.
+	  After a power cycle the area is empty and the light starts dark.
+
+if ZEPHOME_LIGHT_RETAIN
+
+config ZEPHOME_LIGHT_RETAIN_MAX_QUICK_RESETS
+	int "Start dark after this many quick resets in a row"
+	default 3
+	range 1 250
+	help
+	  A reset counts as quick when the firmware ran for less than
+	  ZEPHOME_LIGHT_RETAIN_STABLE_S before it. After this many in a row
+	  (a crash loop) the light stops holding its output and starts dark,
+	  as after a power cycle, until the firmware stays up again. An update
+	  takes one or two resets (two when MCUboot reverts it).
+
+config ZEPHOME_LIGHT_RETAIN_STABLE_S
+	int "Uptime that ends a run of quick resets (s)"
+	default 30
+	range 1 3600
+
+endif # ZEPHOME_LIGHT_RETAIN
+
 config ZEPHOME_LIGHT_THREAD_PRIORITY
 	int "Output thread priority"
 	default 0

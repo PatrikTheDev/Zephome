@@ -52,7 +52,14 @@ build device="" pristine="auto": (generate device)
     args=()
     if [[ -n '{{device}}' ]]; then
         dir=$(bash scripts/device.sh dir '{{device}}')
-        args=(-- "-Dapp_EXTRA_CONF_FILE=$dir/device.conf" "-Dapp_EXTRA_DTC_OVERLAY_FILE=$dir/device.overlay")
+        overlays="$dir/device.overlay"
+        args=(-- "-Dapp_EXTRA_CONF_FILE=$dir/device.conf")
+        # boot.overlay: devicetree for MCUboot and the app both (pins held low from reset).
+        if [[ -f "$dir/boot.overlay" ]]; then
+            overlays="$overlays;$dir/boot.overlay"
+            args+=("-Dmcuboot_EXTRA_DTC_OVERLAY_FILE=$dir/boot.overlay")
+        fi
+        args+=("-Dapp_EXTRA_DTC_OVERLAY_FILE=$overlays")
     fi
     {{tc}} west build --sysbuild -p {{pristine}} -b {{board}} app -d "$(bash scripts/device.sh build '{{device}}')" ${args[@]+"${args[@]}"}
 

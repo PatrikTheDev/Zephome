@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config ZEPHOME_BOOT_HOLD
+	bool "Drive boot-hold-low pins low at boot"
+	default y
+	depends on DT_HAS_ZEPHOME_BOOT_HOLD_LOW_ENABLED
+	depends on SOC_FAMILY_NORDIC_NRF
+	help
+	  Drives the pins of zephome,boot-hold-low nodes low at PRE_KERNEL_1,
+	  with the nrfx HAL (no GPIO driver needed, so it fits in MCUboot).
+	  MCUboot leaves the pins configured when it starts the application,
+	  so they stay low until their driver takes them over.

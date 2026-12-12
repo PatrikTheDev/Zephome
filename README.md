@@ -35,8 +35,9 @@ The `.zap` files find the Matter SDK through `$ZEPHYR_BASE`, which the justfile 
 | Path | What |
 | --- | --- |
 | `app/` | The Matter application: init, the bare node's data model |
-| `devices/<name>/` | A device: `device.conf` (Kconfig), `device.overlay` (devicetree), `device.zap` (Matter data model) |
+| `devices/<name>/` | A device: `device.conf` (Kconfig), `device.overlay` (devicetree), `device.zap` (Matter data model), optional `boot.overlay` (devicetree for MCUboot and the app, such as pins held low from reset) |
 | `drivers/`, `dts/bindings/` | Zephyr drivers and bindings (the repo root is a Zephyr module) |
+| `lib/boot_hold/` | Drives `zephome,boot-hold-low` pins low from the first instructions after a reset (MCUboot and the app) |
 | `lib/light/` | Light engine: colour model, transitions, output thread. No Matter dependency |
 | `matter/light/` | Binds a Matter Extended Color Light endpoint to the light engine |
 | `tests/` | Host tests, built with the system C++ compiler |
@@ -73,6 +74,7 @@ If the colours are swapped, fix `channel-offsets` in the overlay (the byte posit
 - Brightness and colour change together. Home Assistant's `light.turn_on` with a colour and a brightness sends the colour command first (with ExecuteIfOff) and then `MoveToLevelWithOnOff`. From off, the light fades in already in the new colour; while on, both fade together. A colour that arrives just after a turn-on (level first) is applied at once, while the light is still dim.
 - Dithering makes up for the 8-bit channels while the light moves: a channel's fractional part puts that share of the pixels one step higher, spread evenly along the strip, so slow fades move in fine steps. A lit light's brightest channel never goes below one whole step, so the strip switches on and off all at once rather than segment by segment. When the light stops, the output glides to whole steps over 200 ms and holds them, so a still light has every segment matching and never flickers. `CONFIG_ZEPHOME_LIGHT_DITHER_SPATIAL` (the library default; this device uses `_NONE`, whole steps, which looks best with 6-LED segments), `_TEMPORAL` (same value everywhere, alternating over time; pulses at low levels) or `_NONE` (whole steps); `light dither <mode>` on the console switches until reboot.
 - After a power cut the light comes on (`StartUpOnOff` = On) at its previous brightness and colour.
+- Reboots don't flicker the light: an update, a crash or a watchdog reset leaves it exactly as it was, like Shelly devices. The WS2805s latch their last frame and hold it while powered, so the firmware only has to avoid disturbing them. MCUboot and the app drive the data line low from the first instructions after a reset (`devices/xiao-ws2805-light/boot.overlay`), so it doesn't float during MCUboot's slot swap. The app doesn't blank the strip at boot. The light's state and its Matter attributes are kept in retained RAM, and after a warm reset the light carries on from there: the first frame repeats what is on show, and the startup attributes (`StartUpOnOff`, `StartUpCurrentLevel`, `StartUpColorTemperatureMireds`) don't apply, since they are for power-up. After 3 quick resets in a row (each with less than 30 s of uptime, so a crash loop) the light starts dark as after a power cut, until the firmware stays up (`CONFIG_ZEPHOME_LIGHT_RETAIN_*`).
 - Identify breathes; the trigger effects (blink, breathe, okay, channel change) are supported.
 
 ## XIAO nRF52840 notes
@@ -86,8 +88,9 @@ If the colours are swapped, fix `channel-offsets` in the overlay (the byte posit
 | internal 0xf7000 | reserved for Matter factory data | 4 KiB |
 | internal 0xf8000 | settings (Matter fabrics, light state) | 32 KiB |
 | QSPI 0x000000 | update download slot (image-1) | 960 KiB |
+| RAM 0x2003fc00 | retained light state, not cleared by warm resets | 1 KiB |
 
-The light uses about 777 KiB (82 %) of the application slot.
+The light uses about 782 KiB (82 %) of the application slot.
 
 **Flashing over SWD.** A Raspberry Pi Pico works as the probe: flash it with Raspberry Pi's `debugprobe_on_pico.uf2`, then wire Pico GP2 to SWCLK, GP3 to SWDIO and GND to GND. The SWD pads are on the back of the XIAO (solder wires or a header). Power the XIAO from its own USB. `just flash` uses pyOCD from the SDK toolchain.
 
@@ -95,7 +98,7 @@ The first time, `just flash xiao-ws2805-light erase` erases the whole chip, whic
 
 To go back to UF2, flash Seeed's/Adafruit's XIAO nRF52840 bootloader hex over SWD.
 
-**OTA updates.** The device is a Matter OTA Requestor. An update is downloaded over Thread into the QSPI slot while the light keeps running; MCUboot checks the signature on reboot, swaps it in and reverts if the new image does not confirm itself.
+**OTA updates.** The device is a Matter OTA Requestor. An update is downloaded over Thread into the QSPI slot while the light keeps running; MCUboot checks the signature on reboot, swaps it in and reverts if the new image does not confirm itself. The light holds its output through all of it.
 
 1. Raise the version in `app/VERSION`. Devices only take a higher version.
 2. `just build xiao-ws2805-light` writes `build/xiao-ws2805-light/matter.ota`.
@@ -104,6 +107,8 @@ To go back to UF2, flash Seeed's/Adafruit's XIAO nRF52840 bootloader hex over SW
 Apple Home only installs updates published to the CSA's DCL for certified products, so it does not update this device. Updating it from Home Assistant is fine while it is in both.
 
 Images must be signed with `keys/mcuboot-ecdsa-p256.pem`. Without that key, a device only takes new firmware over SWD.
+
+OTA updates only the application, never MCUboot. A device whose MCUboot predates the retained RAM area and the boot pin hold needs one `just flash` over SWD to get them; until then, the data line floats while the old MCUboot runs and it may overwrite the retained area, so a reboot can still blank the light.
 
 **Commissioning.** The device has no factory data yet, so it uses the SDK's test credentials (vendor ID `0xFFF1`, product ID `0x8000`, passcode `20202021`, discriminator `3840`) and test attestation certificate. The QR and manual codes are printed on the USB console at boot, and Bluetooth LE commissioning stays open for 60 minutes after each boot until the device is commissioned. Home Assistant's Matter Server needs `enable_test_net_dcl` to accept the test certificate; Apple Home shows an "Uncertified Accessory" warning. `matter device factoryreset` on the USB console erases the pairing.
 

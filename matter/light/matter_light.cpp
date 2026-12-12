@@ -18,10 +18,16 @@
 #include <app/persistence/DeferredAttributePersistenceProvider.h>
 #include <platform/CHIPDeviceLayer.h>
 
+#include <zephyr/devicetree.h>
 #include <zephyr/logging/log.h>
+#if defined(CONFIG_ZEPHOME_LIGHT_RETAIN) && DT_HAS_CHOSEN(zephome_matter_light_state)
+#include <zephyr/retention/retention.h>
+#define MATTER_LIGHT_RETAIN 1
+#endif
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 LOG_MODULE_REGISTER(matter_light, CONFIG_CHIP_APP_LOG_LEVEL);
 
@@ -72,6 +78,140 @@ bool on_level_pending;
 /* CurrentLevel when OnOff went on, and where On will take it. */
 uint8_t level_at_on;
 uint8_t on_level;
+
+#ifdef MATTER_LIGHT_RETAIN
+/*
+ * The attributes behind the light's output, kept in retained RAM like the
+ * light's own state. When the light resumes after a warm reset, these are
+ * written back after the servers have initialised, so the restored state
+ * is the one on show:
+ * - StartUpOnOff, StartUpCurrentLevel and StartUpColorTemperatureMireds
+ *   apply on power-up, not when the firmware restarts (the On/Off server
+ *   already skips StartUpOnOff after an update, the others don't);
+ * - level and colour are written to flash 5 s after they settle, so the
+ *   values restored from flash can be older than the output.
+ */
+#define MATTER_RETAINED_NODE DT_CHOSEN(zephome_matter_light_state)
+
+const struct device *const retained_dev = DEVICE_DT_GET(MATTER_RETAINED_NODE);
+
+/* Bump when the layout changes: an old layout reads as empty. */
+constexpr uint8_t kSnapshotVersion = 1;
+
+struct Snapshot {
+	uint8_t version;
+	uint8_t on;
+	uint8_t level_null;
+	uint8_t level;
+	uint8_t color_mode;
+	uint8_t enhanced_color_mode;
+	uint8_t hue;
+	uint8_t saturation;
+	uint16_t enhanced_hue;
+	uint16_t x;
+	uint16_t y;
+	uint16_t mireds;
+	uint16_t reserved;
+};
+
+static_assert(sizeof(Snapshot) <= DT_REG_SIZE(MATTER_RETAINED_NODE) -
+					   DT_PROP_LEN_OR(MATTER_RETAINED_NODE, prefix, 0) -
+					   DT_PROP(MATTER_RETAINED_NODE, checksum),
+	      "zephome,matter-light-state retention area too small");
+
+/* Matter thread only. */
+Snapshot retained;
+bool retained_written;
+
+Snapshot ReadSnapshot()
+{
+	Snapshot snap{};
+	DataModel::Nullable<uint8_t> level;
+	bool on = false;
+	ColorModeEnum mode = ColorModeEnum::kColorTemperatureMireds;
+	ColorControl::EnhancedColorModeEnum enhanced = ColorControl::EnhancedColorModeEnum::kColorTemperatureMireds;
+
+	OnOff::Attributes::OnOff::Get(kEp, &on);
+	LevelControl::Attributes::CurrentLevel::Get(kEp, level);
+	ColorControl::Attributes::ColorMode::Get(kEp, &mode);
+	ColorControl::Attributes::EnhancedColorMode::Get(kEp, &enhanced);
+	ColorControl::Attributes::CurrentHue::Get(kEp, &snap.hue);
+	ColorControl::Attributes::CurrentSaturation::Get(kEp, &snap.saturation);
+	ColorControl::Attributes::EnhancedCurrentHue::Get(kEp, &snap.enhanced_hue);
+	ColorControl::Attributes::CurrentX::Get(kEp, &snap.x);
+	ColorControl::Attributes::CurrentY::Get(kEp, &snap.y);
+	ColorControl::Attributes::ColorTemperatureMireds::Get(kEp, &snap.mireds);
+
+	snap.version = kSnapshotVersion;
+	snap.on = on;
+	snap.level_null = level.IsNull();
+	snap.level = level.IsNull() ? 0 : level.Value();
+	snap.color_mode = to_underlying(mode);
+	snap.enhanced_color_mode = to_underlying(enhanced);
+	return snap;
+}
+
+void RetainSnapshot()
+{
+	const Snapshot snap = ReadSnapshot();
+
+	if (retained_written && memcmp(&snap, &retained, sizeof(snap)) == 0) {
+		return;
+	}
+	retained = snap;
+	retained_written = true;
+
+	const int err = retention_write(retained_dev, 0, reinterpret_cast<const uint8_t *>(&retained), sizeof(retained));
+
+	if (err) {
+		LOG_ERR("Retained Matter light state write failed: %d", err);
+	}
+}
+
+/* After the servers' startup behaviour, before the first commit. */
+void RestoreSnapshot()
+{
+	if (!device_is_ready(retained_dev)) {
+		LOG_ERR("Retention area %s not ready", retained_dev->name);
+		return;
+	}
+	if (!light::Resumed()) {
+		return;
+	}
+
+	Snapshot snap{};
+
+	if (retention_is_valid(retained_dev) != 1 ||
+	    retention_read(retained_dev, 0, reinterpret_cast<uint8_t *>(&snap), sizeof(snap)) != 0 ||
+	    snap.version != kSnapshotVersion) {
+		LOG_WRN("No retained Matter light state, using the stored attributes");
+		return;
+	}
+
+	/* Colour first, then the modes that select it, then level and
+	 * on/off: each write schedules a commit, which runs after all of
+	 * them. */
+	ColorControl::Attributes::CurrentHue::Set(kEp, snap.hue);
+	ColorControl::Attributes::CurrentSaturation::Set(kEp, snap.saturation);
+	ColorControl::Attributes::EnhancedCurrentHue::Set(kEp, snap.enhanced_hue);
+	ColorControl::Attributes::CurrentX::Set(kEp, snap.x);
+	ColorControl::Attributes::CurrentY::Set(kEp, snap.y);
+	ColorControl::Attributes::ColorTemperatureMireds::Set(kEp, snap.mireds);
+	ColorControl::Attributes::EnhancedColorMode::Set(
+		kEp, static_cast<ColorControl::EnhancedColorModeEnum>(snap.enhanced_color_mode));
+	ColorControl::Attributes::ColorMode::Set(kEp, static_cast<ColorModeEnum>(snap.color_mode));
+	if (snap.level_null) {
+		LevelControl::Attributes::CurrentLevel::SetNull(kEp);
+	} else {
+		LevelControl::Attributes::CurrentLevel::Set(kEp, snap.level);
+	}
+	OnOff::Attributes::OnOff::Set(kEp, snap.on != 0);
+
+	retained = snap;
+	retained_written = true;
+	LOG_INF("Warm reset: restored the light's attributes (%s, level %u)", snap.on ? "on" : "off", snap.level);
+}
+#endif
 
 float HueDegrees(uint8_t hue)
 {
@@ -232,6 +372,10 @@ void Commit()
 	target.brightness_transition_us = level_remaining * kDecisecondUs;
 	target.color_transition_us = color_remaining * kDecisecondUs;
 	light::Submit(target);
+
+#ifdef MATTER_LIGHT_RETAIN
+	RetainSnapshot();
+#endif
 }
 
 /* Attribute callbacks come one attribute at a time, mid-update (x before y,
@@ -292,6 +436,9 @@ CHIP_ERROR LightPostServerInit()
 {
 	ReturnErrorOnFailure(persistence.Init(Nrf::Matter::GetPersistentStorageDelegate()));
 	app::SetAttributePersistenceProvider(&deferred_persistence);
+#ifdef MATTER_LIGHT_RETAIN
+	RestoreSnapshot();
+#endif
 	return CHIP_NO_ERROR;
 }
 

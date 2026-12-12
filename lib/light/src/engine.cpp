@@ -163,6 +163,21 @@ Mix Engine::CurrentMix(int64_t now_us)
 	return mix;
 }
 
+void Engine::Resume(float brightness, const Mix &mix, uint8_t color_mode)
+{
+	Mix clamped = mix;
+
+	for (float &v : clamped) {
+		v = Clamp01(v);
+	}
+	brightness_.Snap({ Clamp01(brightness) });
+	color_.Snap(clamped);
+	color_mode_ = color_mode;
+	crossfade_.active = false;
+	effect_.effect = Effect::kNone;
+	initialized_ = true;
+}
+
 void Engine::Submit(const Target &target, int64_t now_us)
 {
 	if (!initialized_) {
@@ -308,6 +323,8 @@ Frame Engine::Render(int64_t now_us)
 		frame.output[i] = mix[i] * linear;
 	}
 	frame.brightness = b;
+	frame.mix = mix;
+	frame.color_mode = color_mode_;
 	frame.animating = effect_running || crossfade_.active || brightness_.Active(now_us) || color_.Active(now_us);
 	return frame;
 }
