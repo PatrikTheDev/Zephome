@@ -1,8 +1,9 @@
 Designator,Qty,Value,MPN / description,LCSC,JLCPCB library,Footprint,Assembly
-J1,1,PWR IN 5-24V,KF128-5.0-2P,C474950,,TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm,hand solder
+J1,1,PWR IN 5-24V,DEGSON DG128-5.0-02P-14-00Z(H),,,TerminalBlock_DEGSON_DG128-5.0_1x02,hand solder
 F1,1,15A mini blade,Keystone 3568 + ATM 15A,,,Fuseholder_Blade_Mini_Keystone_3568,hand solder
 D1,1,SMCJ28A,SMCJ28A,C42371538,basic/preferred,D_SMC,fab (SMD)
-C1,1,470u 35V polymer,PA35V470M10x12,C46550433,,CP_Radial_D10.0mm_P5.00mm,hand solder
+"C1,C32",2,470u 35V,Panasonic EEUFR1V471B,,,CP_Radial_D10.0mm_P5.00mm,hand solder
+C33,1,470u 35V,Panasonic EEUFR1V471B,,,CP_Radial_D10.0mm_P5.00mm,not populated
 "C2,C3,C4,C5,C8",5,10u 50V,,C13585,basic/preferred,C_1206_3216Metric,fab (SMD)
 "C6,C7,C9,C10,C16,C17,C18,C20,C21,C25,C27,C29,C30,C31,C46,C47,C48,C49,C50",19,100n,,C14663,basic/preferred,C_0603_1608Metric,fab (SMD)
 R1,1,100k,,C25803,basic/preferred,R_0603_1608Metric,fab (SMD)
@@ -26,7 +27,7 @@ J4,1,COPRO SWD,,,,PinHeader_1x05_P2.54mm_Vertical,not populated
 J2,1,XIAO socket,2x 1x7 female header 2.54 + 3 pogo pins (optional),,,XIAO_Socket_Pogo,hand solder
 J3,1,XIAO SWD,,,,PinHeader_2x05_P1.27mm_Vertical,not populated
 J5,1,EXPANSION,,,,PinHeader_1x07_P2.54mm_Vertical,not populated
-J6,1,SENSORS,2x KF128-5.0-2P (interlocked),C474950,,TerminalBlock_MaiXu_MX126-5.0-04P_1x04_P5.00mm,hand solder
+J6,1,SENSORS,2x DEGSON DG128-5.0-02P-14-00Z(H) (interlocked),,,TerminalBlock_DEGSON_DG128-5.0_1x04_2-2,hand solder
 "R11,R12",2,100R,,C17901,basic/preferred,R_1206_3216Metric,fab (SMD)
 "C22,C23",2,10n,,C57112,basic/preferred,C_0603_1608Metric,fab (SMD)
 "D6,D7",2,ESD 5V,H5VLD3B,C20615805,basic/preferred,D_SOD-323,fab (SMD)
@@ -38,5 +39,5 @@ J6,1,SENSORS,2x KF128-5.0-2P (interlocked),C474950,,TerminalBlock_MaiXu_MX126-5.
 U7,1,LM324DT,,C71035,basic/preferred,SOIC-14_3.9x8.7mm_P1.27mm,fab (SMD)
 U8,1,LM358DR2G,,C7950,basic/preferred,SOIC-8_3.9x4.9mm_P1.27mm,fab (SMD)
 "R46,R47,R48,R49,R50",5,22k,,C31850,basic/preferred,R_0603_1608Metric,fab (SMD)
-J7,1,LED OUT,KF128-5.0-3P + 2x KF128-5.0-2P (interlocked),C474951,,TerminalBlock_MaiXu_MX126-5.0-07P_1x07_P5.00mm,hand solder
+J7,1,LED OUT,DEGSON DG128-5.0-03P-14-00Z(H) + 2x DEGSON DG128-5.0-02P-14-00Z(H) (interlocked),,,TerminalBlock_DEGSON_DG128-5.0_1x07_3-2-2,hand solder
 "H1,H2,H3,H4",4,M3,,,,MountingHole_3.2mm_M3,none (mechanical)

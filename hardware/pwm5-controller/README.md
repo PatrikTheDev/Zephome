@@ -1,8 +1,20 @@
-# PWM5 controller
+# PWM5 controller, rev 0.2
 
 A 5-channel PWM LED strip controller carrying a socketed Seeed XIAO. It is designed for the XIAO nRF52840 and XIAO nRF54L15 running Zephome, and is pin-compatible with the ESP32 XIAOs.
 
 ![Top view](docs/pwm5-top.png)
+
+**Status: rev 0.2 is designed but has not been built or tested.** The boards made so far are rev 0.1: see the git tag `pwm5-v0.1`.
+
+## What changed from rev 0.1
+
+- **Second bulk capacitor.** C32 sits next to C1, on the same V+ and GND copper, so two capacitors share the PWM ripple current. Rev 0.1 needed a second one stacked on top of D1.
+- **Room for a third.** C33, between the SENSORS and PWR IN terminals, is not populated.
+- **DEGSON DG128-5.0 screw terminals** (J1, J6, J7). The new footprint follows DEGSON's drawing: 1.4 mm holes, and the real body depth of 10.2 mm. The rev 0.1 footprint assumed 7.8 mm.
+- **Parts moved to make room:** the TVS diode D1 (now above the fuse), the fuse holder F1 (1 mm left, 1.5 mm up), and the input ceramics C2–C6 (1.5 mm up). R5, R11–R16 and D7 moved by less than 1 mm. Every other part is where it was.
+- **Copper:** the V+ and fuse input areas were reshaped around those parts. The autorouter can no longer run signal tracks through the channel outputs or the V+ branch to C33.
+
+The circuit is otherwise the same. The board outline, mounting holes, XIAO and terminal pin positions have not changed, so the rev 0.1 enclosure and firmware pin map still apply.
 
 | | |
 | --- | --- |
@@ -70,6 +82,22 @@ D8 and D9 are boot-mode strapping pins on the XIAO ESP32-C3, so they only go to 
 
 The coprocessor firmware and the Zephyr driver for it are not written yet.
 
+## Bulk capacitors (C1, C32, C33)
+
+At 25 kHz these capacitors carry almost all of the PWM ripple current. The worst case is roughly half the total LED current: an estimated 5 A RMS at 10 A, with 50% duty and all channels in phase, or one channel carrying everything.
+
+All three positions take a standard 10 mm radial capacitor with 5 mm pitch, 35 V. **Fit the same type in every position**, because a capacitor with a lower ESR takes more of the current. The long lead (+) goes to the square pad on the left, marked `+`.
+
+| Part | Type | Ripple rating (105 °C, 100 kHz) | ESR | Two fitted | Three fitted |
+| --- | --- | --- | --- | --- | --- |
+| Panasonic EEUFR1V471B, 470 µF, 10 × 16 mm (BOM default, TME) | electrolytic | 1.79 A | 28 mΩ | 3.6 A | 5.4 A |
+| JIERR PA35V470M10x12, 470 µF (LCSC C46550433) | polymer | 3.8 A | 16 mΩ | 7.6 A | 11.4 A |
+| Panasonic 35SEK330M, 330 µF, 10 × 13 mm (not for new designs) | polymer | 4.4 A | 18 mΩ | 8.8 A | 13.2 A |
+
+The totals assume equal sharing. A resistive model of the board's copper gives C1 and C32 50% each. With C33 fitted the split is about 34 / 34 / 32% for 28 mΩ parts and 35 / 34 / 31% for 16 mΩ parts. Differences in ESR between individual capacitors will matter more than the copper. None of this has been measured.
+
+**For the full 10 A, fit two polymers or three electrolytics.** Two electrolytics cover about 7 A of LED current in the worst case at the 105 °C rating.
+
 ## Ordering
 
 Upload `fab/pwm5-gerbers.zip`. Settings for JLCPCB (PCBWay has equivalent options):
@@ -86,18 +114,21 @@ Upload `fab/pwm5-gerbers.zip`. Settings for JLCPCB (PCBWay has equivalent option
 
 | Ref | Part | Source |
 | --- | --- | --- |
-| J7 | KF128-5.0-3P + 2 × KF128-5.0-2P, interlocked (C474951, C474950) | LCSC |
-| J1 | KF128-5.0-2P (C474950) | LCSC |
-| J6 | 2 × KF128-5.0-2P, interlocked (C474950) | LCSC |
-| C1 | 470 µF 35 V polymer, 10 mm, 5 mm pitch (PA35V470M10x12, C46550433) | LCSC |
+| J7 | DEGSON DG128-5.0-03P-14-00Z(H) + 2 × DG128-5.0-02P-14-00Z(H), interlocked, 3-pin block on the left | TME DG128-5.0-03P14, DG128-5.0-02P14 |
+| J1 | DEGSON DG128-5.0-02P-14-00Z(H) | TME DG128-5.0-02P14 |
+| J6 | 2 × DEGSON DG128-5.0-02P-14-00Z(H), interlocked | TME DG128-5.0-02P14 |
+| C1, C32 | 470 µF 35 V, 10 mm, 5 mm pitch: Panasonic EEUFR1V471B, or see [Bulk capacitors](#bulk-capacitors-c1-c32-c33) | TME |
 | F1 | Keystone 3568 mini blade fuse holder + ATM/mini blade fuse, 15 A | Mouser / TME (LCSC has no stock) |
 | J2 | 2 × 1×7 female header, 2.54 mm | any |
 
-The KF128 terminals take 0.2–2.5 mm² wire. Use ferrules on fine stranded LED strip wire.
+The DG128 terminals take 1.0–2.5 mm² wire (AWG 30–12), stripped 6–7 mm, and are rated 18 A at 250 V (IEC). Tighten the M3 screws to 0.5 N·m. Use ferrules on fine stranded LED strip wire. J7's front face overhangs the board edge by 0.2 mm.
+
+KF128-5.0 terminals (LCSC C474950, C474951) also fit: their drawing asks for the same 1.4 mm holes, and their bodies are only 0.2 mm deeper behind the pins and 0.05 mm in front.
 
 `fab/pwm5-bom-full.csv` lists every part, including the ones the fab places and the unpopulated options.
 
 **Optional, not populated:**
+- **C33:** third bulk capacitor, see [Bulk capacitors](#bulk-capacitors-c1-c32-c33). A 10 mm body leaves about 0.7 mm to J1, so solder J1 first.
 - **Three pogo pins under the XIAO** (J2 pads 15–17, 1.1 mm holes): these reach the SWD pads of the XIAO nRF52840 and the XIAO nRF54L15, which sit in the same place on both boards. Use pins long enough to bridge the gap. With standard 8.5 mm female headers, the XIAO sits about 11 mm above the board. Don't fit them if you use an ESP32 XIAO, whose bottom pads differ.
 - **J3:** a 2×5 1.27 mm Cortex debug header wired to those pogo pins.
 - **J4:** coprocessor SWD (3V3, SWCLK, GND, SWDIO, NRST). You normally don't need it, because the XIAO can flash the coprocessor through its ROM bootloader.
@@ -119,6 +150,8 @@ Openings are generated by `gen/solder_strips.py` from the filled copper. Each on
 
 ## Enclosure
 
+Unchanged from rev 0.1. The rev 0.2 parts were checked against the STEP model: nothing touches it, and the wire entries of the DG128 terminals line up with the cable openings.
+
 `enclosure/` holds the printed case: `pwm5-enclosure.sc` (SolidCraft source, parametric), `pwm5-enclosure.step`, and `pwm5-enclosure-print.3mf` with the base and lid laid flat for printing (base on its floor, lid upside down). It is 104 × 96 × 33.6 mm, with R8 corners and a 0.8 mm V-groove at the seam. Print in PETG, or V0-rated PETG where the install needs it. Print the lid on a textured plate so its top matches the base.
 
 | Part | Hardware |
@@ -138,7 +171,7 @@ Assembly:
 
 The lid also has:
 
-- 22 mm of headroom above the PCB, leaving about 2.7 mm above the fuse. To change the fuse, take the lid off.
+- 21 mm of headroom above the PCB (rev 0.1's README said 22 mm, but the model has 21). That leaves about 1.7 mm above the fuse, 3 mm above a 16 mm capacitor at its maximum height of 18 mm, and 7 mm above the terminals. To change the fuse, take the lid off.
 - a 15 × 9 mm rounded USB-C opening, centred 13.8 mm above the PCB;
 - twelve vent slots over the MOSFETs and shunts, with matching intake slots low on the back (+Y) wall;
 - engraved terminal labels;
@@ -151,7 +184,7 @@ Check two estimates before printing a batch:
 
 ## Before ordering a batch
 
-- Build one or two boards first. Nothing has been tested on real hardware yet.
+- Build one or two boards first. Rev 0.2 has not been built or tested.
 - **Thermal:** 10 A on one channel continuously means about 0.7 W in its MOSFET and 1 W in its shunt. On 1 oz copper that heat spreads less than it would on 2 oz. The temperature rise has not been measured. Start at 8 A per channel and 10 A total, have the firmware throttle on the NTC reading, and print the enclosure in PETG or ASA rather than PLA.
 - **Mini blade holder:** confirm the holder you buy matches the Keystone 3568 hole pattern: 9.92 mm × 3.4 mm, 1.78 mm holes.
 
@@ -164,6 +197,6 @@ gen/build.sh            # library, schematic, placement, Freerouting, ground sti
 python3 gen/fab.py      # manufacturing files into fab/
 ```
 
-The build needs KiCad 10, Freerouting 2.6 (`freerouting-cli` on the PATH, at `~/.local/bin`), and `python3`. Placement lives in `gen/gen_pcb.py`, the pour and power copper are in `power_copper()`, and post-routing fixes are in `gen/post_route.py`. Freerouting's output changes from run to run, so check the DRC summary the build prints. Small manual edits in KiCad are fine, but `gen/build.sh` overwrites the PCB.
+The build needs KiCad 10, Freerouting 2.6 (`freerouting-cli` on the PATH, at `~/.local/bin`), and `python3`. Placement lives in `gen/gen_pcb.py`. Small parts are held at their rev 0.1 positions (`KEPT`), except the few in `MOVED`. The pour and power copper are in `power_copper()`, and post-routing fixes are in `gen/post_route.py`. Freerouting's output changes from run to run, so check the DRC summary the build prints. If it reports an unconnected item, run the build again: some runs leave one track unrouted. Small manual edits in KiCad are fine, but `gen/build.sh` overwrites the PCB.
 
-Part choices are explained in the comments in `gen/design.py`. The parts library is in `lib/`. The MOSFET and inductor footprints and 3D models come from LCSC (via easyeda2kicad). The XIAO socket footprint is generated by `gen/gen_lib.py`.
+Part choices are explained in the comments in `gen/design.py`. The parts library is in `lib/`. The MOSFET and inductor footprints and 3D models come from LCSC (via easyeda2kicad). The XIAO socket and DG128 terminal footprints are generated by `gen/gen_lib.py`, and the DG128 3D models by `gen/gen_models.py` (needs `uv`; `build.sh` doesn't run it). DG128 dimensions come from DEGSON customer drawing 200104821 rev 00, on the [DG128-5.0-02P product page](https://www.degson.com/content/details_552_880720.html?lang=en).

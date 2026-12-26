@@ -32,9 +32,10 @@ TARGETS = [*(f"OUT_{ch}" for ch in ("R", "G", "B", "W1", "W2")),  # MOSFET -> ou
            "VIN_bus"]                                              # bottom bus joining both V+ pins
 ORIGIN = (100.0, 60.0)
 CELLS = {"R": 10.0, "G": 19.0, "B": 28.0, "W1": 37.0, "W2": 46.0}  # as in gen_pcb.py
-# reference labels that would sit on bare copper: (x, y, angle) in board mm
+# reference labels that would sit on bare copper or under a neighbouring part: (x, y, angle) in board mm
 LABELS = {**{f"Q{i + 1}": (cx - 3.0, 44.6, 90) for i, cx in enumerate(CELLS.values())},
-          "J7": (7.6, 59.0, 90)}
+          "J7": (7.6, 59.0, 90),
+          "C1": (48.2, 54.3, 0), "C32": (59.5, 53.3, 0), "F1": (62.2, 53.0, 0), "C33": (71.4, 31.1, 0)}
 
 
 def mm(v):

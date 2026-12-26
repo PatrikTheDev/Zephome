@@ -11,6 +11,9 @@ Part choices (JLCPCB library tier in brackets; extended parts cost $3 per order 
 - SS54 flyback diodes [basic] from each output to V+ clamp the inductive kick of long strip cables.
 - SMCJ28A TVS [preferred] after the 15 A blade fuse: surge clamp, and a crowbar that blows the fuse on
   reverse polarity.
+- Two 10 mm bulk capacitors (C1, C32) share the PWM ripple current, plus room for a third (C33, not populated).
+  Worst case is roughly half the total LED current: about 5 A RMS at 10 A, 50% duty, channels in phase.
+- DEGSON DG128-5.0 screw terminals; the footprint also takes KF128-5.0 (LCSC C474950 / C474951).
 - B5819W [basic] feeds the XIAO 5V pin from the board, so USB can stay connected; BAT54C [preferred]
   powers the coprocessor/amplifiers from either source.
 
@@ -21,6 +24,8 @@ Each part:
   ref, lib_id, value, footprint, nets {pin_number: net}, and optional
   lcsc / mpn / dnp / nc (pins marked no-connect) / block (schematic group).
 """
+
+REVISION = "0.2"  # board revision, shown in the schematic title block
 
 CHANNELS = ["R", "G", "B", "W1", "W2"]
 
@@ -37,6 +42,9 @@ LCSC = {
     "100n": "C14663", "1u": "C15849", "10n": "C57112", "4.7u": "C19666",
     "10u50": "C13585", "22u25": "C12891",
 }
+
+DG128_2P = "DEGSON DG128-5.0-02P-14-00Z(H)"  # TME DG128-5.0-02P14
+DG128_3P = "DEGSON DG128-5.0-03P-14-00Z(H)"  # TME DG128-5.0-03P14
 
 PARTS = []
 
@@ -58,14 +66,17 @@ def C(ref, value, a, b, block, fp=FP_C0603, lcsc=None, label=None):
 
 # ---------------------------------------------------------------- power input
 B = "Power input"
-part("J1", "Connector:Screw_Terminal_01x02", "PWR IN 5-24V", "TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm",
-     {1: "VIN_RAW", 2: "GND"}, B, lcsc="C474950", mpn="KF128-5.0-2P", tht=True)
+part("J1", "Connector:Screw_Terminal_01x02", "PWR IN 5-24V", "pwm5:TerminalBlock_DEGSON_DG128-5.0_1x02",
+     {1: "VIN_RAW", 2: "GND"}, B, mpn=DG128_2P, tht=True)
 part("F1", "Device:Fuse", "15A mini blade", "Fuse:Fuseholder_Blade_Mini_Keystone_3568",
      {1: "VIN_RAW", 2: "VIN"}, B, mpn="Keystone 3568 + ATM 15A", tht=True)
 part("D1", "Device:D_Zener", "SMCJ28A", "Diode_SMD:D_SMC",
      {1: "VIN", 2: "GND"}, B, lcsc="C42371538", mpn="SMCJ28A")
-part("C1", "Device:C_Polarized", "470u 35V polymer", "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm",
-     {1: "VIN", 2: "GND"}, B, lcsc="C46550433", mpn="PA35V470M10x12", tht=True)
+# Bulk capacitors: any 10 mm radial part with 5 mm pitch, 35 V. Fit the same type in every position, so they share
+# the ripple evenly. Options and ratings are in the README.
+for ref, dnp in (("C1", False), ("C32", False), ("C33", True)):
+    part(ref, "Device:C_Polarized", "470u 35V", "Capacitor_THT:CP_Radial_D10.0mm_P5.00mm",
+         {1: "VIN", 2: "GND"}, B, mpn="Panasonic EEUFR1V471B", dnp=dnp, tht=True)
 for i in range(4):
     C(f"C{2 + i}", "10u 50V", "VIN", "GND", B, fp=FP_C1206, label="10u50")
 C("C6", "100n", "VIN", "GND", B)
@@ -151,8 +162,8 @@ part("J5", "Connector_Generic:Conn_01x07", "EXPANSION", "Connector_PinHeader_2.5
 
 # ---------------------------------------------------------------- sensor inputs
 B = "Inputs"
-part("J6", "Connector:Screw_Terminal_01x04", "SENSORS", "TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-04P_1x04_P5.00mm",
-     {1: "SENS_5V", 2: "IN1_T", 3: "IN2_T", 4: "GND"}, B, lcsc="C474950", mpn="2x KF128-5.0-2P (interlocked)", tht=True)
+part("J6", "Connector:Screw_Terminal_01x04", "SENSORS", "pwm5:TerminalBlock_DEGSON_DG128-5.0_1x04_2-2",
+     {1: "SENS_5V", 2: "IN1_T", 3: "IN2_T", 4: "GND"}, B, mpn=f"2x {DG128_2P} (interlocked)", tht=True)
 R("R11", "100R", "+5V", "SENS_5V", B, fp=FP_R1206, lcsc=LCSC["100R_1206"])
 R("R12", "100R", "+5V", "SENS_5V", B, fp=FP_R1206, lcsc=LCSC["100R_1206"])
 for n, (a, b, r, rp, cf, esd) in enumerate([("IN1_T", "IN1", "R13", "R14", "C22", "D6"),
@@ -218,9 +229,9 @@ for i, ch in enumerate(CHANNELS):
 
 # ---------------------------------------------------------------- outputs
 B = "Outputs"
-part("J7", "Connector:Screw_Terminal_01x07", "LED OUT", "TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-07P_1x07_P5.00mm",
+part("J7", "Connector:Screw_Terminal_01x07", "LED OUT", "pwm5:TerminalBlock_DEGSON_DG128-5.0_1x07_3-2-2",
      {1: "VIN", 2: "OUT_R", 3: "OUT_G", 4: "OUT_B", 5: "OUT_W1", 6: "OUT_W2", 7: "VIN"}, B,
-     lcsc="C474951", mpn="KF128-5.0-3P + 2x KF128-5.0-2P (interlocked)", tht=True)
+     mpn=f"{DG128_3P} + 2x {DG128_2P} (interlocked)", tht=True)
 
 # ---------------------------------------------------------------- mechanical
 B = "Mechanical"

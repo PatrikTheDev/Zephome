@@ -1,4 +1,4 @@
-"""Generate the project symbol library (lib/pwm5.kicad_sym) and the XIAO socket footprint."""
+"""Generate the project symbol library (lib/pwm5.kicad_sym), the XIAO socket and the screw terminal footprints."""
 import os
 from sexpr import Q, dump
 
@@ -194,7 +194,57 @@ def write_xiao_fp():
         f.write(dump(items) + "\n")
 
 
+# ------------------------------------------------------------------ DEGSON DG128-5.0 screw terminals
+# DEGSON customer drawing 200104821 rev 00, DG128-5.0-XXP-1Y-1000A&Z(H) (covers the A(H) and Z(H) versions):
+# 5.0 mm pitch, 0.8 x 0.8 mm pins, 1.4 mm holes, body 5.0 mm behind and 5.2 mm in front of the pins (wire entry),
+# 2.5 mm past the end pins, plus 0.57 mm interlocking tabs on the pin 1 side; 14 mm high.
+# KF128-5.0 (Cixi Kefa drawing rev A) also asks for 1.4 mm holes and is 5.2 mm behind / 5.25 mm in front.
+# Frame: pin 1 at the origin, further pins towards +X, wire entry towards +Y (the board edge).
+def write_dg128_fp(blocks):
+    """One footprint for blocks of 2 or 3 pins interlocked side by side, e.g. (3, 2, 2)."""
+    n = sum(blocks)
+    split = "_" + "-".join(map(str, blocks)) if len(blocks) > 1 else ""
+    name = f"TerminalBlock_DEGSON_DG128-5.0_1x{n:02d}{split}"
+    x1, x2, back, front, tab = -2.5, 5.0 * n - 2.5, -5.0, 5.2, 0.57
+    mid = (x1 + x2) / 2
+    s = 0.11  # silkscreen offset from the body
+    f_silk = 4.5  # the front line stays behind the wire-entry face, so that it is on the board
+    items = ["footprint", Q(name), ["version", 20241229], ["generator", Q("pwm5_gen_lib")], ["layer", Q("F.Cu")],
+             ["descr", Q(f"DEGSON DG128-5.0 screw terminal, {n} pins ({' + '.join(map(str, blocks))}), pitch 5mm, "
+                         "body depth 10.2mm, height 14mm, drill 1.4mm; also takes KF128-5.0")],
+             ["tags", Q("screw terminal DEGSON DG128-5.0 KF128-5.0")],
+             fp_prop("Reference", "REF**", mid, back - 1.2, "F.SilkS"),
+             fp_prop("Value", name, mid, front + 1.4, "F.Fab"),
+             fp_prop("Footprint", "", 0, 0, "F.Fab", hide=True),
+             fp_prop("Datasheet", "", 0, 0, "F.Fab", hide=True),
+             fp_prop("Description", "", 0, 0, "F.Fab", hide=True),
+             ["attr", "through_hole"],
+             fp_rect(x1, back, x2, front, "F.Fab", 0.1),
+             fp_line(x1, 4.3, x2, 4.3, "F.Fab", 0.1),
+             fp_rect(x1 - s, back - s, x2 + s, f_silk, "F.SilkS"),
+             fp_rect(x1 - tab - 0.25, back - 0.4, x2 + 0.25, front + 0.3, "F.CrtYd", 0.05),
+             fp_text("user", "${REFERENCE}", mid, 2.9, "F.Fab")]
+    for y in (-3.3, 3.8):
+        items.append(fp_rect(x1 - tab, y - 0.4, x1, y + 0.4, "F.Fab", 0.1))
+    # pin 1 marker on the side of the body, clear of the interlocking tabs
+    items.append(["fp_poly", ["pts", ["xy", -2.75, 0], ["xy", -3.35, 0.44], ["xy", -3.35, -0.44]],
+                  ["stroke", ["width", 0.12], ["type", "solid"]], ["fill", "yes"], ["layer", Q("F.SilkS")]])
+    first = 0
+    for b in blocks:
+        if first:  # joint between two blocks
+            items.append(fp_line(first * 5.0 - 2.5, back - s, first * 5.0 - 2.5, f_silk, "F.SilkS"))
+        items.append(["model", Q("${KIPRJMOD}/lib/pwm5.3dshapes/" + f"DG128-5.0-{b:02d}P.step"),
+                      ["offset", ["xyz", first * 5.0, 0, 0]], ["scale", ["xyz", 1, 1, 1]], ["rotate", ["xyz", 0, 0, 0]]])
+        first += b
+    for i in range(n):
+        items.append(tht_pad(i + 1, i * 5.0, 0, 2.8, 1.4, "rect" if i == 0 else "circle"))
+    with open(os.path.join(LIB, "pwm5.pretty", name + ".kicad_mod"), "w") as f:
+        f.write(dump(items) + "\n")
+    return name
+
+
 if __name__ == "__main__":
     write_symbols()
     write_xiao_fp()
-    print("wrote lib/pwm5.kicad_sym and lib/pwm5.pretty/XIAO_Socket_Pogo.kicad_mod")
+    names = ["XIAO_Socket_Pogo"] + [write_dg128_fp(b) for b in ((2,), (2, 2), (3, 2, 2))]
+    print("wrote lib/pwm5.kicad_sym and lib/pwm5.pretty/:", ", ".join(names))
