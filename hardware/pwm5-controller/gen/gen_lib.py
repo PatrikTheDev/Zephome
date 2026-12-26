@@ -1,0 +1,200 @@
+"""Generate the project symbol library (lib/pwm5.kicad_sym) and the XIAO socket footprint."""
+import os
+from sexpr import Q, dump
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LIB = os.path.join(HERE, "..", "lib")
+
+FONT = ["effects", ["font", ["size", 1.27, 1.27]]]
+
+
+def prop(name, value, x=0.0, y=0.0, hide=False, justify=None):
+    eff = ["effects", ["font", ["size", 1.27, 1.27]]]
+    if justify:
+        eff.append(["justify", justify])
+    p = ["property", Q(name), Q(value), ["at", x, y, 0], ["show_name", "no"], ["do_not_autoplace", "no"]]
+    if hide:
+        p.append(["hide", "yes"])
+    p.append(eff)
+    return p
+
+
+def pin(kind, x, y, angle, number, name="", length=2.54, hide=False):
+    p = ["pin", kind, "line", ["at", x, y, angle], ["length", length]]
+    if hide:
+        p.append(["hide", "yes"])
+    p += [["name", Q(name), FONT], ["number", Q(str(number)), FONT]]
+    return p
+
+
+def rect(x1, y1, x2, y2):
+    return ["rectangle", ["start", x1, y1], ["end", x2, y2],
+            ["stroke", ["width", 0.254], ["type", "default"]], ["fill", ["type", "background"]]]
+
+
+def polyline(pts, width=0.254, fill="none"):
+    return ["polyline", ["pts"] + [["xy", x, y] for x, y in pts],
+            ["stroke", ["width", width], ["type", "default"]], ["fill", ["type", fill]]]
+
+
+def symbol(name, ref, value, footprint, datasheet, desc, graphics, pins, pin_names_offset=1.016, ref_at=(0, 0), val_at=(0, 0)):
+    return ["symbol", Q(name),
+            ["pin_names", ["offset", pin_names_offset]],
+            ["exclude_from_sim", "no"], ["in_bom", "yes"], ["on_board", "yes"], ["in_pos_files", "yes"],
+            ["duplicate_pin_numbers_are_jumpers", "no"],
+            prop("Reference", ref, *ref_at),
+            prop("Value", value, *val_at),
+            prop("Footprint", footprint, hide=True),
+            prop("Datasheet", datasheet, hide=True),
+            prop("Description", desc, hide=True),
+            ["symbol", Q(f"{name}_0_1")] + graphics,
+            ["symbol", Q(f"{name}_1_1")] + pins,
+            ["embedded_fonts", "no"]]
+
+
+def lmr38010():
+    g = [rect(-7.62, 7.62, 7.62, -7.62)]
+    p = [pin("power_in", -10.16, 5.08, 0, 3, "VIN"),
+         pin("input", -10.16, 0, 0, 2, "EN"),
+         pin("passive", -10.16, -5.08, 0, 4, "RT/SYNC"),
+         pin("passive", 10.16, 5.08, 180, 7, "BOOT"),
+         pin("output", 10.16, 2.54, 180, 8, "SW"),
+         pin("input", 10.16, -2.54, 180, 5, "FB"),
+         pin("open_collector", 10.16, -5.08, 180, 6, "PG"),
+         pin("power_in", 0, -10.16, 90, 1, "GND"),
+         pin("passive", 2.54, -10.16, 90, 9, "EP")]
+    return symbol("LMR38010", "U", "LMR38010", "Package_SO:SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm_ThermalVias",
+                  "https://www.ti.com/lit/ds/symlink/lmr38010.pdf",
+                  "4.2-80V 1A synchronous buck converter, HSOIC-8", g, p, ref_at=(-7.62, 8.89), val_at=(0, -12.7))
+
+
+def nmos():
+    # N-MOSFET in PDFN 3.3x3.3: S=1,2,3 G=4 D=5..8 + EP 9. Extra pins stacked and hidden.
+    g = [polyline([(0.254, 1.905), (0.254, -1.905)]),
+         polyline([(0.762, 2.286), (0.762, 1.27)]),
+         polyline([(0.762, 0.508), (0.762, -0.508)]),
+         polyline([(0.762, -1.27), (0.762, -2.286)]),
+         polyline([(0.762, 1.778), (2.54, 1.778), (2.54, 2.54)]),
+         polyline([(0.762, -1.778), (2.54, -1.778), (2.54, -2.54)]),
+         polyline([(0.762, 0), (2.54, 0), (2.54, -1.778)]),
+         polyline([(1.016, 0), (2.032, 0.381), (2.032, -0.381), (1.016, 0)], fill="outline"),
+         ["circle", ["center", 1.651, 0], ["radius", 2.794], ["stroke", ["width", 0.254], ["type", "default"]],
+          ["fill", ["type", "none"]]]]
+    p = [pin("input", -5.08, 0, 0, 4, "G", length=5.334),
+         pin("passive", 2.54, 5.08, 270, 5, "D"),
+         pin("passive", 2.54, -5.08, 90, 1, "S")]
+    for n in (6, 7, 8, 9):
+        p.append(pin("passive", 2.54, 5.08, 270, n, "D", hide=True))
+    for n in (2, 3):
+        p.append(pin("passive", 2.54, -5.08, 90, n, "S", hide=True))
+    s = symbol("NMOS_PDFN8", "Q", "NMOS", "pwm5:DFN-8_L3.2-W3.1-P0.65-LS3.4-BL", "",
+               "N-channel MOSFET, PDFN 3.3x3.3 (S=1-3, G=4, D=5-8+EP)", g, p, pin_names_offset=0,
+               ref_at=(5.08, 1.27), val_at=(5.08, -1.27))
+    s.insert(2, ["pin_names", ["hide", "yes"]])
+    s.pop(3)  # drop the default pin_names offset entry, keep hidden names
+    return s
+
+
+def xiao():
+    left = ["D0", "D1", "D2", "D3", "D4/SDA", "D5/SCL", "D6/TX"]
+    right = ["D7/RX", "D8", "D9", "D10", "3V3", "GND", "5V"]
+    g = [rect(-10.16, 10.16, 10.16, -12.7)]
+    p = []
+    for i, nm in enumerate(left):
+        p.append(pin("bidirectional", -12.7, 7.62 - i * 2.54, 0, i + 1, nm))
+    # right side: pin 14 (5V) at top, down to pin 8 (D7) at bottom
+    for i, nm in enumerate(right):
+        num = 8 + i
+        kind = {"3V3": "power_out", "GND": "power_in", "5V": "power_in"}.get(nm, "bidirectional")
+        p.append(pin(kind, 12.7, 7.62 - (6 - i) * 2.54, 180, num, nm))
+    for i, nm in enumerate(["SWDIO", "SWCLK", "RST"]):
+        p.append(pin("passive", -2.54 + i * 2.54, -15.24, 90, 15 + i, nm))
+    return symbol("XIAO_Socket", "J", "XIAO", "pwm5:XIAO_Socket_Pogo", "https://wiki.seeedstudio.com/",
+                  "Socket for a Seeed XIAO (2x 1x7 headers) with optional pogo pins to the nRF52840/nRF54L15 SWD pads",
+                  g, p, ref_at=(0, 11.43), val_at=(0, -19.05))
+
+
+def write_symbols():
+    lib = ["kicad_symbol_lib", ["version", 20251024], ["generator", Q("pwm5_gen_lib")], ["generator_version", Q("10.0")],
+           lmr38010(), nmos(), xiao()]
+    with open(os.path.join(LIB, "pwm5.kicad_sym"), "w") as f:
+        f.write(dump(lib) + "\n")
+
+
+# ------------------------------------------------------------------ footprint
+# Frame: XIAO centre at (0,0), USB-C end towards -Y. Pins 1-7 on x=-7.62 (pin 1 at y=-7.62),
+# pins 8-14 on x=+7.62 (pin 8 at y=+7.62 up to pin 14 at y=-7.62).
+# Pogo positions: XIAO nRF52840 SWDIO/SWCLK/RST pads and nRF54L15 SWDIO/SWCLK/EN pads coincide within 0.1 mm
+# (from Seeed's OPL KiCad footprints), averaged here.
+POGO = [(15, -1.28, -8.61), (16, 1.26, -8.61), (17, -1.28, -6.07)]
+
+
+def fp_line(x1, y1, x2, y2, layer, w=0.12):
+    return ["fp_line", ["start", x1, y1], ["end", x2, y2], ["stroke", ["width", w], ["type", "solid"]], ["layer", Q(layer)]]
+
+
+def fp_rect(x1, y1, x2, y2, layer, w=0.12):
+    return ["fp_rect", ["start", x1, y1], ["end", x2, y2], ["stroke", ["width", w], ["type", "solid"]],
+            ["fill", "no"], ["layer", Q(layer)]]
+
+
+def fp_text(kind, text, x, y, layer, hide=False, size=1.0):
+    t = ["fp_text", kind, Q(text), ["at", x, y], ["layer", Q(layer)]]
+    if hide:
+        t.append(["hide", "yes"])
+    t.append(["effects", ["font", ["size", size, size], ["thickness", 0.15]]])
+    return t
+
+
+def fp_prop(name, value, x, y, layer, hide=False):
+    p = ["property", Q(name), Q(value), ["at", x, y, 0], ["layer", Q(layer)]]
+    if hide:
+        p.append(["hide", "yes"])
+    p.append(["effects", ["font", ["size", 1, 1], ["thickness", 0.15]]])
+    return p
+
+
+def tht_pad(num, x, y, size, drill, shape="circle"):
+    return ["pad", Q(str(num)), "thru_hole", shape, ["at", x, y], ["size", size, size], ["drill", drill],
+            ["layers", Q("*.Cu"), Q("*.Mask")], ["remove_unused_layers", "no"]]
+
+
+def write_xiao_fp():
+    items = ["footprint", Q("XIAO_Socket_Pogo"), ["version", 20241229], ["generator", Q("pwm5_gen_lib")],
+             ["layer", Q("F.Cu")],
+             ["descr", Q("Seeed XIAO on two 1x7 2.54mm female headers (15.24mm row spacing), with optional "
+                         "pogo pins (1.1mm holes) to the XIAO nRF52840 / nRF54L15 SWDIO, SWCLK, RST pads")],
+             ["tags", Q("XIAO socket pogo SWD")],
+             fp_prop("Reference", "REF**", 0, -13.2, "F.SilkS"),
+             fp_prop("Value", "XIAO_Socket_Pogo", 0, 13.2, "F.Fab"),
+             fp_prop("Footprint", "", 0, 0, "F.Fab", hide=True),
+             fp_prop("Datasheet", "", 0, 0, "F.Fab", hide=True),
+             fp_prop("Description", "", 0, 0, "F.Fab", hide=True),
+             ["attr", "through_hole"]]
+    # XIAO outline 17.8 x 21, USB-C at -Y
+    items += [fp_rect(-8.9, -10.5, 8.9, 10.5, "F.Fab", 0.1),
+              fp_rect(-4.5, -11.8, 4.5, -7.5, "F.Fab", 0.1),
+              fp_text("user", "USB-C", 0, -9.5, "F.Fab", size=0.8),
+              fp_rect(-9.05, -10.65, 9.05, 10.65, "F.SilkS"),
+              fp_line(-3.0, -10.65, 0, -12.2, "F.SilkS"), fp_line(0, -12.2, 3.0, -10.65, "F.SilkS"),
+              fp_rect(-9.3, -12.3, 9.3, 10.9, "F.CrtYd", 0.05),
+              fp_text("user", "${REFERENCE}", 0, 0, "F.Fab")]
+    for i in range(7):
+        items.append(tht_pad(i + 1, -7.62, -7.62 + i * 2.54, 1.7, 1.0, "rect" if i == 0 else "circle"))
+    for i in range(7):
+        items.append(tht_pad(8 + i, 7.62, 7.62 - i * 2.54, 1.7, 1.0))
+    for num, x, y in POGO:
+        items.append(tht_pad(num, x, y, 1.8, 1.1))
+    items.append(fp_text("user", "SWD pogo", 0, -4.6, "F.SilkS", size=0.8))
+    items.append(["model", Q("${KICAD10_3DMODEL_DIR}/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x07_P2.54mm_Vertical.step"),
+                  ["offset", ["xyz", -7.62, 7.62, 0]], ["scale", ["xyz", 1, 1, 1]], ["rotate", ["xyz", 0, 0, 0]]])
+    items.append(["model", Q("${KICAD10_3DMODEL_DIR}/Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x07_P2.54mm_Vertical.step"),
+                  ["offset", ["xyz", 7.62, 7.62, 0]], ["scale", ["xyz", 1, 1, 1]], ["rotate", ["xyz", 0, 0, 0]]])
+    with open(os.path.join(LIB, "pwm5.pretty", "XIAO_Socket_Pogo.kicad_mod"), "w") as f:
+        f.write(dump(items) + "\n")
+
+
+if __name__ == "__main__":
+    write_symbols()
+    write_xiao_fp()
+    print("wrote lib/pwm5.kicad_sym and lib/pwm5.pretty/XIAO_Socket_Pogo.kicad_mod")

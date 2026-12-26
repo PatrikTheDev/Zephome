@@ -1,0 +1,42 @@
+"""route.py export|import BOARD DSN_OR_SES [OUT_BOARD]
+
+export: write a Specctra DSN for Freerouting.
+import: apply a Freerouting SES, refill zones, save to OUT_BOARD (default: BOARD).
+Run with KiCad's bundled Python.
+"""
+import re
+import sys
+
+import pcbnew
+
+mode, board_path, io_path = sys.argv[1:4]
+out = sys.argv[4] if len(sys.argv) > 4 else board_path
+b = pcbnew.LoadBoard(board_path)
+# Nets that are connected only through copper zones; the autorouter must not add tracks for them.
+ZONE_ONLY = ["/OUT_R", "/OUT_G", "/OUT_B", "/OUT_W1", "/OUT_W2"]
+
+if mode == "export":
+    if not pcbnew.ExportSpecctraDSN(b, io_path):
+        raise SystemExit("DSN export failed")
+    head, net = open(io_path).read().split("(network", 1)
+    # Hide the top GND pour from the router: it gets fragmented by signal tracks, so every top-side GND pad
+    # should get its own via to the bottom plane instead of relying on the pour.
+    head, k = re.subn(r"\(plane /GND \(polygon F\.Cu[^)]*\)\)", "", head)
+    if k != 1:
+        raise SystemExit(f"expected one top GND plane in the DSN, found {k}")
+    for n in ZONE_ONLY:
+        net, k = re.subn(r"\(net " + re.escape(n) + r"\s*\(pins[^)]*\)\s*\)", "", net)
+        if k != 1:
+            raise SystemExit(f"expected one network entry for {n}, found {k}")
+        net = re.sub(r"(?<=\s)" + re.escape(n) + r"(?=[\s)])", "", net)  # drop it from the class lists too
+    dsn = head + "(network" + net
+    open(io_path, "w").write(dsn)
+    print("exported", io_path, "(zone-only nets left out of routing:", ", ".join(ZONE_ONLY) + ")")
+elif mode == "import":
+    if not pcbnew.ImportSpecctraSES(b, io_path):
+        raise SystemExit("SES import failed")
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    pcbnew.SaveBoard(out, b)
+    print("imported", io_path, "->", out, "tracks:", len(b.GetTracks()))
+else:
+    raise SystemExit(__doc__)

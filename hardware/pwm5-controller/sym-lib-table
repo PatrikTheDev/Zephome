@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "pwm5")(type "KiCad")(uri "${KIPRJMOD}/lib/pwm5.kicad_sym")(options "")(descr "PWM5 project symbols"))
+)
