@@ -1,0 +1,33 @@
+Designator,Qty,Value,MPN / description,LCSC,JLCPCB library,Footprint,Assembly
+J1,1,PWR IN 5-24V,DEGSON DG128-5.0-02P-14-00Z(H) (TME DG128-5.0-02P14); alternative KF128-5.0-2P (LCSC C474950),,,ScrewTerminal_DEGSON_DG128-5.0-02P,hand solder
+Q1,1,AO4485,AO4485,C51499,extended ($3 per order),SOIC-8_3.9x4.9mm_P1.27mm,fab (SMD)
+"R1,R10,R14,R15",4,10k,,C25804,basic/preferred,R_0603_1608Metric,fab (SMD)
+D2,1,12V,BZT52C12S,C19077447,basic/preferred,D_SOD-323,fab (SMD)
+D1,1,SMBJ24A,SMBJ24A,C19077578,basic/preferred,D_SMB,fab (SMD)
+C1,1,100u 35V,RVE100UF35V67RV0072,C2836437,basic/preferred,CP_Elec_6.3x7.7,fab (SMD)
+"C2,C3",2,10u 50V,,C13585,basic/preferred,C_1206_3216Metric,fab (SMD)
+U1,1,LMR38010SDDAR,LMR38010SDDAR,C5219310,extended ($3 per order),SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm_ThermalVias,fab (SMD)
+"C4,C5,C8,C9,C11",5,100n,,C14663,basic/preferred,C_0603_1608Metric,fab (SMD)
+"R2,R4",2,30k,,C22984,basic/preferred,R_0603_1608Metric,fab (SMD)
+L1,1,10uH,SWPA5040S100MT,C84608,extended ($3 per order),IND-SMD_L5.0-W5.0,fab (SMD)
+R3,1,120k,,C25808,basic/preferred,R_0603_1608Metric,fab (SMD)
+"C6,C7",2,22u 25V,,C12891,basic/preferred,C_1206_3216Metric,fab (SMD)
+R5,1,2.2k,,C4190,basic/preferred,R_0603_1608Metric,fab (SMD)
+D3,1,red,,C2286,basic/preferred,LED_0603_1608Metric,fab (SMD)
+RS1,1,10m 3W,HoYLR2512-3W-10mR-1%,C5375464,extended ($3 per order),R_2512_6332Metric,fab (SMD)
+"R6,R7",2,10R,,C22859,basic/preferred,R_0603_1608Metric,fab (SMD)
+U3,1,INA226AIDGSR,INA226AIDGSR,C49851,extended ($3 per order),MSOP-10_3x3mm_P0.5mm,fab (SMD)
+"R8,R9",2,4.7k,,C23162,basic/preferred,R_0603_1608Metric,fab (SMD)
+J5,1,XIAO,XIAO on 2x 1x7 pin headers (low) or female headers (socketed),,,XIAO_Socket_Pogo,hand solder
+D4,1,B5819W,B5819W SL,C8598,basic/preferred,D_SOD-123,fab (SMD)
+J4,1,BUTTON,"2.54 mm pin header or socket, JST-XH, or wires soldered in",,,PinHeader_1x03_P2.54mm_Vertical,hand solder
+R11,1,100R,,C17901,basic/preferred,R_1206_3216Metric,fab (SMD)
+R12,1,1k,,C21190,basic/preferred,R_0603_1608Metric,fab (SMD)
+C10,1,10n,,C57112,basic/preferred,C_0603_1608Metric,fab (SMD)
+D5,1,ESD 5V,H5VLD3B,C20615805,basic/preferred,D_SOD-323,fab (SMD)
+"U2,U4",2,SN74AHCT1G125DBVR,SN74AHCT1G125DBVR,C7484,extended ($3 per order),SOT-23-5,fab (SMD)
+"R16,R17",2,33R,,C23140,basic/preferred,R_0603_1608Metric,fab (SMD)
+"F1,F2",2,5A mini blade,"Keystone 3568 + 5 A mini blade fuse, or Littelfuse 0451005.MRL (C48467) soldered flat",,,Fuse_MiniBlade_or_2410,hand solder
+J2,1,STRIP 1,DEGSON DG381-3.5-03P-14-00A(H) (TME DG381-3.5-03P-14); alternative DB125-3.5-3P-GN-S (LCSC C466971),,,ScrewTerminal_DEGSON_DG381-3.5-03P,hand solder
+J3,1,STRIP 2,DEGSON DG381-3.5-03P-14-00A(H) (TME DG381-3.5-03P-14); alternative DB125-3.5-3P-GN-S (LCSC C466971),,,ScrewTerminal_DEGSON_DG381-3.5-03P,hand solder
+"H1,H2",2,M2,,,,MountingHole_2.2mm_M2,none (mechanical)

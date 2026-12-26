@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "pixel2")(type "KiCad")(uri "${KIPRJMOD}/lib/pixel2.kicad_sym")(options "")(descr "Pixel2 project symbols"))
+)
