@@ -1,13 +1,15 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * Colour model for RGB + cold white + warm white lights.
+ * Colour model for RGB + cold white + warm white lights, and for lights
+ * with only some of those channels (see Layout).
  *
  * Every colour request ends up as a CIE 1931 xy chromaticity. ColorModel
  * turns that into drive levels for the five channels, using the measured (or
  * typical) chromaticity and luminous flux of each LED, and prefers the white
  * LEDs wherever they can make the colour: whites are more efficient and have
- * a much better colour rendering than RGB.
+ * a much better colour rendering than RGB. Channels a layout doesn't have
+ * always get 0.
  *
  * This file has no Zephyr dependencies so it can be tested on the host.
  */
@@ -29,7 +31,22 @@ struct Xy {
 	float y;
 };
 
+/* Which LEDs the light has. */
+enum class Layout : unsigned char {
+	/* Red, green, blue, cold white, warm white. */
+	kRgbCct,
+	/* Red, green, blue and one white, driven on the cold white channel:
+	 * cold_white_kelvin and cold_white are that LED's. */
+	kRgbw,
+	/* Red, green and blue: whites are mixed from them. */
+	kRgb,
+	/* Cold white and warm white: every colour request lands on the nearest
+	 * mix of the two. */
+	kCct,
+};
+
 struct Calibration {
+	Layout layout = Layout::kRgbCct;
 	Xy red{ 0.69f, 0.30f };
 	Xy green{ 0.17f, 0.70f };
 	Xy blue{ 0.135f, 0.04f };
@@ -87,6 +104,10 @@ public:
 	/* The chromaticity FromMireds() aims for: the black-body curve, shifted
 	 * so the white LEDs' own temperatures map exactly onto those LEDs. */
 	Xy MiredsToXy(float mireds) const;
+
+	Layout layout() const { return cal_.layout; }
+	bool HasRgb() const { return cal_.layout != Layout::kCct; }
+	bool HasWhite() const { return cal_.layout != Layout::kRgb; }
 
 	float ColdWhiteMireds() const { return cw_mireds_; }
 	float WarmWhiteMireds() const { return ww_mireds_; }

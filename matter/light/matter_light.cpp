@@ -42,46 +42,35 @@ namespace zephome::matter {
 
 namespace {
 
-constexpr EndpointId kEp = kLightEndpoint;
 constexpr int64_t kDecisecondUs = 100000;
 
 /* Transitions update these attributes up to every few ms; write them to
  * flash only once they have been still for 5 s. */
+#define DEFERRED_ATTRIBUTES(ep)                                                                                        \
+	DeferredAttribute(ConcreteAttributePath(ep, LevelControl::Id, LevelControl::Attributes::CurrentLevel::Id)),    \
+	DeferredAttribute(ConcreteAttributePath(ep, ColorControl::Id, ColorControl::Attributes::CurrentHue::Id)),      \
+	DeferredAttribute(                                                                                             \
+		ConcreteAttributePath(ep, ColorControl::Id, ColorControl::Attributes::CurrentSaturation::Id)),         \
+	DeferredAttribute(                                                                                             \
+		ConcreteAttributePath(ep, ColorControl::Id, ColorControl::Attributes::EnhancedCurrentHue::Id)),        \
+	DeferredAttribute(ConcreteAttributePath(ep, ColorControl::Id, ColorControl::Attributes::CurrentX::Id)),        \
+	DeferredAttribute(ConcreteAttributePath(ep, ColorControl::Id, ColorControl::Attributes::CurrentY::Id)),        \
+	DeferredAttribute(                                                                                             \
+		ConcreteAttributePath(ep, ColorControl::Id, ColorControl::Attributes::ColorTemperatureMireds::Id)),
+#define DEFERRED_FOR_NODE(node) DEFERRED_ATTRIBUTES(DT_PROP(node, matter_endpoint))
+
+/* One set per light, in the lights' order (see zephome/light/light.h). */
 DeferredAttribute deferred[] = {
-	DeferredAttribute(ConcreteAttributePath(kEp, LevelControl::Id, LevelControl::Attributes::CurrentLevel::Id)),
-	DeferredAttribute(ConcreteAttributePath(kEp, ColorControl::Id, ColorControl::Attributes::CurrentHue::Id)),
-	DeferredAttribute(ConcreteAttributePath(kEp, ColorControl::Id, ColorControl::Attributes::CurrentSaturation::Id)),
-	DeferredAttribute(ConcreteAttributePath(kEp, ColorControl::Id, ColorControl::Attributes::EnhancedCurrentHue::Id)),
-	DeferredAttribute(ConcreteAttributePath(kEp, ColorControl::Id, ColorControl::Attributes::CurrentX::Id)),
-	DeferredAttribute(ConcreteAttributePath(kEp, ColorControl::Id, ColorControl::Attributes::CurrentY::Id)),
-	DeferredAttribute(
-		ConcreteAttributePath(kEp, ColorControl::Id, ColorControl::Attributes::ColorTemperatureMireds::Id)),
+	DT_FOREACH_STATUS_OKAY(zephome_rgbcct_light, DEFERRED_FOR_NODE)
+	DT_FOREACH_STATUS_OKAY(zephome_pwm5_light, DEFERRED_FOR_NODE)
 };
 DefaultAttributePersistenceProvider persistence;
 DeferredAttributePersistenceProvider deferred_persistence(persistence, Span<DeferredAttribute>(deferred),
 							  System::Clock::Milliseconds32(5000));
 
-/* Matter thread only. */
-bool commit_pending;
-bool mode_known;
-ColorModeEnum shown_mode;
-/* Chromaticity of the last state sent to the light. */
-light::Xy shown_xy;
-/* On as the level server runs it: OnOff goes on, then CurrentLevel drops to
- * the minimum and a timer moves it to the on level. That timer can fire
- * well after the first commit, so the light would start fading towards the
- * minimum and only later learn where it is going. The level it will reach
- * is known when OnOff changes (OnLevel, or CurrentLevel, which still holds
- * the level from before the Off), so remember it and aim there at once. */
-bool shown_on;
-bool on_level_pending;
-/* CurrentLevel when OnOff went on, and where On will take it. */
-uint8_t level_at_on;
-uint8_t on_level;
-
 #ifdef MATTER_LIGHT_RETAIN
 /*
- * The attributes behind the light's output, kept in retained RAM like the
+ * The attributes behind a light's output, kept in retained RAM like the
  * light's own state. When the light resumes after a warm reset, these are
  * written back after the servers have initialised, so the restored state
  * is the one on show:
@@ -90,10 +79,10 @@ uint8_t on_level;
  *   already skips StartUpOnOff after an update, the others don't);
  * - level and colour are written to flash 5 s after they settle, so the
  *   values restored from flash can be older than the output.
+ *
+ * One area per light: zephome,matter-light-state for the first,
+ * zephome,matter-light-state-1 for the second.
  */
-#define MATTER_RETAINED_NODE DT_CHOSEN(zephome_matter_light_state)
-
-const struct device *const retained_dev = DEVICE_DT_GET(MATTER_RETAINED_NODE);
 
 /* Bump when the layout changes: an old layout reads as empty. */
 constexpr uint8_t kSnapshotVersion = 1;
@@ -114,17 +103,94 @@ struct Snapshot {
 	uint16_t reserved;
 };
 
-static_assert(sizeof(Snapshot) <= DT_REG_SIZE(MATTER_RETAINED_NODE) -
-					   DT_PROP_LEN_OR(MATTER_RETAINED_NODE, prefix, 0) -
-					   DT_PROP(MATTER_RETAINED_NODE, checksum),
-	      "zephome,matter-light-state retention area too small");
+#define SNAPSHOT_SIZE_CHECK(chosen)                                                                                    \
+	static_assert(sizeof(Snapshot) <= DT_REG_SIZE(DT_CHOSEN(chosen)) -                                             \
+						  DT_PROP_LEN_OR(DT_CHOSEN(chosen), prefix, 0) -                       \
+						  DT_PROP(DT_CHOSEN(chosen), checksum),                                \
+		      "Matter light retention area too small")
 
-/* Matter thread only. */
-Snapshot retained;
-bool retained_written;
+SNAPSHOT_SIZE_CHECK(zephome_matter_light_state);
+#if DT_HAS_CHOSEN(zephome_matter_light_state_1)
+SNAPSHOT_SIZE_CHECK(zephome_matter_light_state_1);
+#endif
 
-Snapshot ReadSnapshot()
+const struct device *const retained_devs[] = {
+	DEVICE_DT_GET(DT_CHOSEN(zephome_matter_light_state)),
+#if DT_HAS_CHOSEN(zephome_matter_light_state_1)
+	DEVICE_DT_GET(DT_CHOSEN(zephome_matter_light_state_1)),
+#endif
+};
+#endif
+
+/* A light and its endpoint. Matter thread only. */
+struct LightBinding {
+	EndpointId ep = kInvalidEndpointId;
+	light::Light *light = nullptr;
+
+	bool commit_pending = false;
+	bool mode_known = false;
+	ColorModeEnum shown_mode = ColorModeEnum::kColorTemperatureMireds;
+	/* Chromaticity of the last state sent to the light. */
+	light::Xy shown_xy{};
+	/* On as the level server runs it: OnOff goes on, then CurrentLevel
+	 * drops to the minimum and a timer moves it to the on level. That
+	 * timer can fire well after the first commit, so the light would start
+	 * fading towards the minimum and only later learn where it is going.
+	 * The level it will reach is known when OnOff changes (OnLevel, or
+	 * CurrentLevel, which still holds the level from before the Off), so
+	 * remember it and aim there at once. */
+	bool shown_on = false;
+	bool on_level_pending = false;
+	/* CurrentLevel when OnOff went on, and where On will take it. */
+	uint8_t level_at_on = 0;
+	uint8_t on_level = 0;
+
+#ifdef MATTER_LIGHT_RETAIN
+	const struct device *retained_dev = nullptr;
+	Snapshot retained{};
+	bool retained_written = false;
+#endif
+};
+
+LightBinding bindings[light::kNumLights];
+bool bindings_ready;
+
+void InitBindings();
+
+LightBinding *FindBinding(EndpointId ep)
 {
+	/* The servers change attributes while they start up, before
+	 * LightPostServerInit(). */
+	if (!bindings_ready) {
+		InitBindings();
+	}
+	for (LightBinding &b : bindings) {
+		if (b.ep == ep && b.light != nullptr) {
+			return &b;
+		}
+	}
+	return nullptr;
+}
+
+void InitBindings()
+{
+	if (bindings_ready) {
+		return;
+	}
+	bindings_ready = true;
+	for (size_t i = 0; i < light::kNumLights; i++) {
+		bindings[i].light = &light::Get(i);
+		bindings[i].ep = bindings[i].light->endpoint();
+#ifdef MATTER_LIGHT_RETAIN
+		bindings[i].retained_dev = i < ARRAY_SIZE(retained_devs) ? retained_devs[i] : nullptr;
+#endif
+	}
+}
+
+#ifdef MATTER_LIGHT_RETAIN
+Snapshot ReadSnapshot(const LightBinding &b)
+{
+	const EndpointId kEp = b.ep;
 	Snapshot snap{};
 	DataModel::Nullable<uint8_t> level;
 	bool on = false;
@@ -151,17 +217,22 @@ Snapshot ReadSnapshot()
 	return snap;
 }
 
-void RetainSnapshot()
+void RetainSnapshot(LightBinding &b)
 {
-	const Snapshot snap = ReadSnapshot();
-
-	if (retained_written && memcmp(&snap, &retained, sizeof(snap)) == 0) {
+	if (b.retained_dev == nullptr) {
 		return;
 	}
-	retained = snap;
-	retained_written = true;
 
-	const int err = retention_write(retained_dev, 0, reinterpret_cast<const uint8_t *>(&retained), sizeof(retained));
+	const Snapshot snap = ReadSnapshot(b);
+
+	if (b.retained_written && memcmp(&snap, &b.retained, sizeof(snap)) == 0) {
+		return;
+	}
+	b.retained = snap;
+	b.retained_written = true;
+
+	const int err =
+		retention_write(b.retained_dev, 0, reinterpret_cast<const uint8_t *>(&b.retained), sizeof(b.retained));
 
 	if (err) {
 		LOG_ERR("Retained Matter light state write failed: %d", err);
@@ -169,20 +240,26 @@ void RetainSnapshot()
 }
 
 /* After the servers' startup behaviour, before the first commit. */
-void RestoreSnapshot()
+void RestoreSnapshot(LightBinding &b)
 {
-	if (!device_is_ready(retained_dev)) {
-		LOG_ERR("Retention area %s not ready", retained_dev->name);
+	const EndpointId kEp = b.ep;
+
+	if (b.retained_dev == nullptr) {
 		return;
 	}
-	if (!light::Resumed()) {
+	if (!device_is_ready(b.retained_dev)) {
+		LOG_ERR("Retention area %s not ready", b.retained_dev->name);
+		b.retained_dev = nullptr;
+		return;
+	}
+	if (!b.light->Resumed()) {
 		return;
 	}
 
 	Snapshot snap{};
 
-	if (retention_is_valid(retained_dev) != 1 ||
-	    retention_read(retained_dev, 0, reinterpret_cast<uint8_t *>(&snap), sizeof(snap)) != 0 ||
+	if (retention_is_valid(b.retained_dev) != 1 ||
+	    retention_read(b.retained_dev, 0, reinterpret_cast<uint8_t *>(&snap), sizeof(snap)) != 0 ||
 	    snap.version != kSnapshotVersion) {
 		LOG_WRN("No retained Matter light state, using the stored attributes");
 		return;
@@ -190,7 +267,8 @@ void RestoreSnapshot()
 
 	/* Colour first, then the modes that select it, then level and
 	 * on/off: each write schedules a commit, which runs after all of
-	 * them. */
+	 * them. Attributes the endpoint doesn't have (a colour temperature
+	 * light has no hue) just fail to write. */
 	ColorControl::Attributes::CurrentHue::Set(kEp, snap.hue);
 	ColorControl::Attributes::CurrentSaturation::Set(kEp, snap.saturation);
 	ColorControl::Attributes::EnhancedCurrentHue::Set(kEp, snap.enhanced_hue);
@@ -207,9 +285,10 @@ void RestoreSnapshot()
 	}
 	OnOff::Attributes::OnOff::Set(kEp, snap.on != 0);
 
-	retained = snap;
-	retained_written = true;
-	LOG_INF("Warm reset: restored the light's attributes (%s, level %u)", snap.on ? "on" : "off", snap.level);
+	b.retained = snap;
+	b.retained_written = true;
+	LOG_INF("Warm reset: restored endpoint %u's attributes (%s, level %u)", kEp, snap.on ? "on" : "off",
+		snap.level);
 }
 #endif
 
@@ -224,9 +303,10 @@ float EnhancedHueDegrees(uint16_t hue)
 }
 
 /* Reads the active colour mode's attributes: chromaticity and channel mix. */
-light::Xy ReadColor(ColorModeEnum mode, light::Mix &mix)
+light::Xy ReadColor(const LightBinding &b, ColorModeEnum mode, light::Mix &mix)
 {
-	const light::ColorModel &model = light::Model();
+	const EndpointId kEp = b.ep;
+	const light::ColorModel &model = b.light->Model();
 
 	switch (mode) {
 	case ColorModeEnum::kCurrentHueAndCurrentSaturation: {
@@ -282,9 +362,10 @@ light::Xy ReadColor(ColorModeEnum mode, light::Mix &mix)
  * it reads that mode's attributes as the starting point. Those still hold
  * whatever the mode showed last, possibly long ago. Rewrite them to match
  * the colour on show, so white -> colour starts from the white. */
-void SyncModeAttributes(ColorModeEnum mode, light::Xy xy)
+void SyncModeAttributes(const LightBinding &b, ColorModeEnum mode, light::Xy xy)
 {
-	const light::ColorModel &model = light::Model();
+	const EndpointId kEp = b.ep;
+	const light::ColorModel &model = b.light->Model();
 
 	switch (mode) {
 	case ColorModeEnum::kCurrentHueAndCurrentSaturation: {
@@ -307,8 +388,8 @@ void SyncModeAttributes(ColorModeEnum mode, light::Xy xy)
 			kEp, static_cast<uint16_t>(std::min(65279.0f, std::max(0.0f, std::round(xy.y * 65536.0f)))));
 		break;
 	case ColorModeEnum::kColorTemperatureMireds: {
-		uint16_t min_mireds = light::MinMireds();
-		uint16_t max_mireds = light::MaxMireds();
+		uint16_t min_mireds = b.light->MinMireds();
+		uint16_t max_mireds = b.light->MaxMireds();
 
 		ColorControl::Attributes::ColorTempPhysicalMinMireds::Get(kEp, &min_mireds);
 		ColorControl::Attributes::ColorTempPhysicalMaxMireds::Get(kEp, &max_mireds);
@@ -324,9 +405,11 @@ void SyncModeAttributes(ColorModeEnum mode, light::Xy xy)
 	}
 }
 
-void Commit()
+void Commit(LightBinding &b)
 {
-	commit_pending = false;
+	const EndpointId kEp = b.ep;
+
+	b.commit_pending = false;
 
 	bool on = false;
 	DataModel::Nullable<uint8_t> level;
@@ -342,14 +425,14 @@ void Commit()
 
 	light::Target target;
 
-	shown_xy = ReadColor(mode, target.mix);
-	shown_mode = mode;
-	mode_known = true;
+	b.shown_xy = ReadColor(b, mode, target.mix);
+	b.shown_mode = mode;
+	b.mode_known = true;
 
 	uint8_t shown_level = level.IsNull() ? 254 : level.Value();
 
-	if (on_level_pending) {
-		on_level_pending = false;
+	if (b.on_level_pending) {
+		b.on_level_pending = false;
 
 		uint8_t min_level = 1;
 		uint16_t on_off_transition = 0;
@@ -361,74 +444,100 @@ void Commit()
 		 * (the On command; MoveToLevelWithOnOff leaves it alone), and
 		 * only for an instant On: with an On/Off transition time the
 		 * server streams the levels and the light follows them. */
-		if (on && on_off_transition == 0 && shown_level == min_level && level_at_on != min_level) {
-			shown_level = on_level;
+		if (on && on_off_transition == 0 && shown_level == min_level && b.level_at_on != min_level) {
+			shown_level = b.on_level;
 		}
 	}
 
-	shown_on = on;
-	target.brightness = on ? light::LevelToBrightness(shown_level) : 0.0f;
+	b.shown_on = on;
+	target.brightness = on ? b.light->LevelToBrightness(shown_level) : 0.0f;
 	target.color_mode = to_underlying(mode);
 	target.brightness_transition_us = level_remaining * kDecisecondUs;
 	target.color_transition_us = color_remaining * kDecisecondUs;
-	light::Submit(target);
+	b.light->Submit(target);
 
 #ifdef MATTER_LIGHT_RETAIN
-	RetainSnapshot();
+	RetainSnapshot(b);
 #endif
 }
 
 /* Attribute callbacks come one attribute at a time, mid-update (x before y,
  * level before on/off). Commit after the current event, once the servers
  * are done, so the light sees one consistent state. */
-void ScheduleCommit()
+void ScheduleCommit(LightBinding &b)
 {
-	if (commit_pending) {
+	if (b.commit_pending) {
 		return;
 	}
-	commit_pending = true;
-	DeviceLayer::SystemLayer().ScheduleLambda([] { Commit(); });
+	b.commit_pending = true;
+	DeviceLayer::SystemLayer().ScheduleLambda([&b] { Commit(b); });
 }
 
-void OnIdentifyStart(::Identify *)
+/* The identify servers are in the lights' order (see below). */
+light::Light *IdentifyLight(::Identify *identify);
+
+void OnIdentifyStart(::Identify *identify)
 {
-	light::StartEffect(light::Effect::kIdentify);
+	if (light::Light *l = IdentifyLight(identify)) {
+		l->StartEffect(light::Effect::kIdentify);
+	}
 }
 
-void OnIdentifyStop(::Identify *)
+void OnIdentifyStop(::Identify *identify)
 {
-	light::StopEffect(false);
+	if (light::Light *l = IdentifyLight(identify)) {
+		l->StopEffect(false);
+	}
 }
 
 void OnTriggerEffect(::Identify *identify)
 {
 	using Effect = chip::app::Clusters::Identify::EffectIdentifierEnum;
 
+	light::Light *l = IdentifyLight(identify);
+
+	if (l == nullptr) {
+		return;
+	}
+
 	switch (identify->mCurrentEffectIdentifier) {
 	case Effect::kBlink:
-		light::StartEffect(light::Effect::kBlink);
+		l->StartEffect(light::Effect::kBlink);
 		break;
 	case Effect::kBreathe:
-		light::StartEffect(light::Effect::kBreathe);
+		l->StartEffect(light::Effect::kBreathe);
 		break;
 	case Effect::kOkay:
-		light::StartEffect(light::Effect::kOkay);
+		l->StartEffect(light::Effect::kOkay);
 		break;
 	case Effect::kChannelChange:
-		light::StartEffect(light::Effect::kChannelChange);
+		l->StartEffect(light::Effect::kChannelChange);
 		break;
 	case Effect::kFinishEffect:
-		light::StopEffect(true);
+		l->StopEffect(true);
 		break;
 	case Effect::kStopEffect:
 	default:
-		light::StopEffect(false);
+		l->StopEffect(false);
 		break;
 	}
 }
 
-::Identify identify(kEp, OnIdentifyStart, OnIdentifyStop, chip::app::Clusters::Identify::IdentifyTypeEnum::kLightOutput,
-		    OnTriggerEffect);
+#define IDENTIFY_FOR_NODE(node)                                                                                        \
+	::Identify(DT_PROP(node, matter_endpoint), OnIdentifyStart, OnIdentifyStop,                                    \
+		   chip::app::Clusters::Identify::IdentifyTypeEnum::kLightOutput, OnTriggerEffect),
+
+::Identify identify_servers[] = {
+	DT_FOREACH_STATUS_OKAY(zephome_rgbcct_light, IDENTIFY_FOR_NODE)
+	DT_FOREACH_STATUS_OKAY(zephome_pwm5_light, IDENTIFY_FOR_NODE)
+};
+
+light::Light *IdentifyLight(::Identify *identify)
+{
+	const size_t index = static_cast<size_t>(identify - identify_servers);
+
+	return index < light::kNumLights ? &light::Get(index) : nullptr;
+}
 
 } // namespace
 
@@ -436,28 +545,40 @@ CHIP_ERROR LightPostServerInit()
 {
 	ReturnErrorOnFailure(persistence.Init(Nrf::Matter::GetPersistentStorageDelegate()));
 	app::SetAttributePersistenceProvider(&deferred_persistence);
+	InitBindings();
 #ifdef MATTER_LIGHT_RETAIN
-	RestoreSnapshot();
+	for (LightBinding &b : bindings) {
+		RestoreSnapshot(b);
+	}
 #endif
 	return CHIP_NO_ERROR;
 }
 
 void LightStart()
 {
-	DeviceLayer::PlatformMgr().ScheduleWork([](intptr_t) { Commit(); });
+	DeviceLayer::PlatformMgr().ScheduleWork([](intptr_t) {
+		for (LightBinding &b : bindings) {
+			if (b.light != nullptr) {
+				Commit(b);
+			}
+		}
+	});
 }
 
 } // namespace zephome::matter
-
-using zephome::matter::kLightEndpoint;
 
 void MatterPostAttributeChangeCallback(const ConcreteAttributePath &path, uint8_t type, uint16_t size, uint8_t *value)
 {
 	using namespace zephome::matter;
 
-	if (path.mEndpointId != kLightEndpoint) {
+	LightBinding *found = FindBinding(path.mEndpointId);
+
+	if (found == nullptr) {
 		return;
 	}
+
+	LightBinding &b = *found;
+	const EndpointId kEp = b.ep;
 
 	switch (path.mClusterId) {
 	case OnOff::Id:
@@ -466,23 +587,23 @@ void MatterPostAttributeChangeCallback(const ConcreteAttributePath &path, uint8_
 
 			/* Called before the level server's On handling has
 			 * touched CurrentLevel. */
-			if (on && !shown_on) {
+			if (on && !b.shown_on) {
 				DataModel::Nullable<uint8_t> level;
 				DataModel::Nullable<uint8_t> configured;
 
 				LevelControl::Attributes::CurrentLevel::Get(kEp, level);
 				LevelControl::Attributes::OnLevel::Get(kEp, configured);
-				on_level_pending = !level.IsNull();
-				level_at_on = level.IsNull() ? 0 : level.Value();
-				on_level = configured.IsNull() ? level_at_on : configured.Value();
+				b.on_level_pending = !level.IsNull();
+				b.level_at_on = level.IsNull() ? 0 : level.Value();
+				b.on_level = configured.IsNull() ? b.level_at_on : configured.Value();
 			}
-			shown_on = on;
-			ScheduleCommit();
+			b.shown_on = on;
+			ScheduleCommit(b);
 		}
 		break;
 	case LevelControl::Id:
 		if (path.mAttributeId == LevelControl::Attributes::CurrentLevel::Id) {
-			ScheduleCommit();
+			ScheduleCommit(b);
 		}
 		break;
 	case ColorControl::Id:
@@ -490,12 +611,12 @@ void MatterPostAttributeChangeCallback(const ConcreteAttributePath &path, uint8_
 		case ColorControl::Attributes::ColorMode::Id: {
 			const auto mode = static_cast<ColorModeEnum>(*value);
 
-			if (mode_known && mode != shown_mode) {
-				SyncModeAttributes(mode, shown_xy);
+			if (b.mode_known && mode != b.shown_mode) {
+				SyncModeAttributes(b, mode, b.shown_xy);
 			}
-			shown_mode = mode;
-			mode_known = true;
-			ScheduleCommit();
+			b.shown_mode = mode;
+			b.mode_known = true;
+			ScheduleCommit(b);
 			break;
 		}
 		case ColorControl::Attributes::EnhancedColorMode::Id: {
@@ -507,8 +628,8 @@ void MatterPostAttributeChangeCallback(const ConcreteAttributePath &path, uint8_
 			const bool hue_sat = mode == Enhanced::kCurrentHueAndCurrentSaturation ||
 					     mode == Enhanced::kEnhancedCurrentHueAndCurrentSaturation;
 
-			if (mode_known && hue_sat && shown_mode == ColorModeEnum::kCurrentHueAndCurrentSaturation) {
-				SyncModeAttributes(ColorModeEnum::kCurrentHueAndCurrentSaturation, shown_xy);
+			if (b.mode_known && hue_sat && b.shown_mode == ColorModeEnum::kCurrentHueAndCurrentSaturation) {
+				SyncModeAttributes(b, ColorModeEnum::kCurrentHueAndCurrentSaturation, b.shown_xy);
 			}
 			break;
 		}
@@ -518,7 +639,7 @@ void MatterPostAttributeChangeCallback(const ConcreteAttributePath &path, uint8_
 		case ColorControl::Attributes::CurrentX::Id:
 		case ColorControl::Attributes::CurrentY::Id:
 		case ColorControl::Attributes::ColorTemperatureMireds::Id:
-			ScheduleCommit();
+			ScheduleCommit(b);
 			break;
 		default:
 			break;
@@ -530,15 +651,18 @@ void MatterPostAttributeChangeCallback(const ConcreteAttributePath &path, uint8_
 }
 
 /* Runs before the Color Control server's own init, which clamps the
- * start-up colour temperature to the physical range. */
+ * start-up colour temperature to the physical range. The bindings are not
+ * set up yet, so ask the light library. */
 void emberAfColorControlClusterInitCallback(EndpointId endpoint)
 {
-	if (endpoint != kLightEndpoint) {
+	const zephome::light::Light *l = zephome::light::ForEndpoint(endpoint);
+
+	if (l == nullptr) {
 		return;
 	}
 
-	const uint16_t min_mireds = zephome::light::MinMireds();
-	const uint16_t max_mireds = zephome::light::MaxMireds();
+	const uint16_t min_mireds = l->MinMireds();
+	const uint16_t max_mireds = l->MaxMireds();
 
 	ColorControl::Attributes::ColorTempPhysicalMinMireds::Set(endpoint, min_mireds);
 	ColorControl::Attributes::ColorTempPhysicalMaxMireds::Set(endpoint, max_mireds);

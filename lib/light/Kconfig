@@ -3,22 +3,26 @@
 menuconfig ZEPHOME_LIGHT
 	bool "Zephome light engine"
 	depends on CPP
-	depends on DT_HAS_ZEPHOME_RGBCCT_LIGHT_ENABLED
-	select LED_STRIP
+	depends on DT_HAS_ZEPHOME_RGBCCT_LIGHT_ENABLED || DT_HAS_ZEPHOME_PWM5_LIGHT_ENABLED
+	select LED_STRIP if DT_HAS_ZEPHOME_RGBCCT_LIGHT_ENABLED
 	help
-	  Colour model, transition engine and output thread for an RGB + CCT
-	  light described by a zephome,rgbcct-light devicetree node.
+	  Colour model, transition engine and output thread for each light
+	  described in devicetree: a zephome,rgbcct-light node (an LED strip)
+	  or zephome,pwm5-light nodes (channels of a PWM5 controller).
 
 if ZEPHOME_LIGHT
 
 config ZEPHOME_LIGHT_FRAME_RATE
 	int "Output frame rate (Hz)"
+	default 100 if DT_HAS_ZEPHOME_PWM5_LIGHT_ENABLED
 	default 200
 	range 30 500
 	help
 	  Frames per second while the light is changing. Long strips are
 	  limited by their transfer time (50 us per pixel at 800 kbit/s, so
 	  about 66 frames/s for 300 pixels), and the thread runs slower then.
+	  A PWM5 controller takes about 3 ms per frame and interpolates
+	  between frames itself, so 100 is plenty there.
 
 config ZEPHOME_LIGHT_DEFAULT_FADE_MS
 	int "Fade time for instant changes (ms)"
@@ -30,7 +34,7 @@ config ZEPHOME_LIGHT_DEFAULT_FADE_MS
 	  them instant.
 
 choice ZEPHOME_LIGHT_DITHER
-	prompt "Dithering"
+	prompt "Dithering (LED strip lights)"
 	default ZEPHOME_LIGHT_DITHER_SPATIAL
 	help
 	  The WS2805 has 8 bits per channel. Dithering shows the fractional
@@ -72,10 +76,11 @@ config ZEPHOME_LIGHT_RETAIN
 	select RETAINED_MEM
 	select RETENTION
 	help
-	  Keeps what the light shows in retained RAM (the zephome,light-state
-	  chosen retention area). After a soft, watchdog or pin reset (an
-	  update, a crash) the light continues from there instead of starting
-	  dark; the strip holds its last frame meanwhile, so nothing flickers.
+	  Keeps what each light shows in retained RAM (the zephome,light-state
+	  chosen retention area; zephome,light-state-1 for a second light).
+	  After a soft, watchdog or pin reset (an update, a crash) the light
+	  continues from there instead of starting dark; the strip or the PWM5
+	  coprocessor holds its last frame meanwhile, so nothing flickers.
 	  After a power cycle the area is empty and the light starts dark.
 
 if ZEPHOME_LIGHT_RETAIN
@@ -107,7 +112,11 @@ config ZEPHOME_LIGHT_THREAD_PRIORITY
 
 config ZEPHOME_LIGHT_THREAD_STACK_SIZE
 	int "Output thread stack size"
+	default 2560 if DT_HAS_ZEPHOME_PWM5_LIGHT_ENABLED
 	default 1536
+	help
+	  A PWM5 light's thread also programs the coprocessor when its
+	  firmware has changed, which needs more stack.
 
 config ZEPHOME_LIGHT_SHELL
 	bool "Light shell commands"
@@ -115,7 +124,8 @@ config ZEPHOME_LIGHT_SHELL
 	depends on SHELL
 	help
 	  "light raw", "light auto" and "light status" for bring-up: check the
-	  channel order and measure the LEDs.
+	  channel order and measure the LEDs. "light select" picks the light
+	  on devices with two.
 
 module = ZEPHOME_LIGHT
 module-str = zephome light

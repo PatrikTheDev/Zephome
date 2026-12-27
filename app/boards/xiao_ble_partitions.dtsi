@@ -18,8 +18,10 @@
  * cycle) and holds what the light shows, so a reboot (an update, a crash)
  * continues the output instead of starting dark. Each area carries a magic
  * and a CRC, so after a power cycle it reads as empty.
- *   0x2003fc00  light-state         64 B  (light engine output)
- *   0x2003fc40  matter-light-state  64 B  (Matter light attributes)
+ *   0x2003fc00  light-state           64 B  (light engine output)
+ *   0x2003fc40  matter-light-state    64 B  (Matter light attributes)
+ *   0x2003fc80  light-state-1         64 B  (the same for a device's
+ *   0x2003fcc0  matter-light-state-1  64 B   second light)
  */
 
 /delete-node/ &{/soc/flash-controller@4001e000/flash@0/partitions};
@@ -29,6 +31,8 @@
 		nordic,pm-ext-flash = &p25q16h;
 		zephome,light-state = &light_state;
 		zephome,matter-light-state = &matter_light_state;
+		zephome,light-state-1 = &light_state_1;
+		zephome,matter-light-state-1 = &matter_light_state_1;
 	};
 
 	sram@2003fc00 {
@@ -55,6 +59,22 @@
 				compatible = "zephyr,retention";
 				status = "okay";
 				reg = <0x40 0x40>;
+				prefix = [5a 4d];
+				checksum = <4>;
+			};
+
+			light_state_1: retention@80 {
+				compatible = "zephyr,retention";
+				status = "okay";
+				reg = <0x80 0x40>;
+				prefix = [5a 4c];
+				checksum = <4>;
+			};
+
+			matter_light_state_1: retention@c0 {
+				compatible = "zephyr,retention";
+				status = "okay";
+				reg = <0xc0 0x40>;
 				prefix = [5a 4d];
 				checksum = <4>;
 			};

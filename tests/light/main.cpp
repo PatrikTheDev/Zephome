@@ -651,6 +651,89 @@ void TestResumeContinuesOutput()
 	      "in the requested colour");
 }
 
+/* Lights with only some of the five channels. */
+void TestLayouts()
+{
+	Calibration cal;
+
+	/* CCT only: every request lands on the two whites. */
+	cal.layout = Layout::kCct;
+	cal.warm_white_kelvin = 2700.0f;
+
+	const ColorModel cct = MakeModel(cal);
+
+	CHECK(!cct.HasRgb() && cct.HasWhite(), "CCT has whites only");
+	for (float mireds : { 100.0f, 153.0f, 200.0f, 250.0f, 300.0f, 370.0f, 500.0f }) {
+		const Mix m = cct.FromMireds(mireds);
+
+		CHECK(m[kRed] == 0 && m[kGreen] == 0 && m[kBlue] == 0, "no RGB at %f mireds", mireds);
+		CHECK(std::fabs(m[kColdWhite] + m[kWarmWhite] - 1.0f) < 1e-4f, "whites add up to 1 at %f mireds", mireds);
+	}
+	CHECK(cct.FromMireds(153)[kColdWhite] > 0.999f, "cold end is the cold LED");
+	CHECK(cct.FromMireds(370.4f)[kWarmWhite] > 0.99f, "warm end is the warm LED");
+	CHECK(cct.FromMireds(100)[kColdWhite] > 0.999f, "beyond the cold end clamps");
+	CHECK(cct.FromMireds(250)[kColdWhite] > 0.2f && cct.FromMireds(250)[kWarmWhite] > 0.2f, "mixes in between");
+	CHECK(cct.FromMireds(200)[kColdWhite] > cct.FromMireds(300)[kColdWhite], "colder has more cold white");
+
+	const Mix red = cct.FromXy(Xy{ 0.69f, 0.30f });
+
+	CHECK(red[kRed] == 0 && std::fabs(red[kColdWhite] + red[kWarmWhite] - 1.0f) < 1e-4f,
+	      "a colour request still gives white");
+
+	/* RGB only: whites are mixed, nothing lands on the white channels. */
+	cal = Calibration{};
+	cal.layout = Layout::kRgb;
+
+	const ColorModel rgb = MakeModel(cal);
+
+	CHECK(rgb.HasRgb() && !rgb.HasWhite(), "RGB has no whites");
+	for (float mireds : { 153.0f, 250.0f, 370.0f, 500.0f }) {
+		const Mix m = rgb.FromMireds(mireds);
+
+		CHECK(m[kColdWhite] == 0 && m[kWarmWhite] == 0, "no white channels at %f mireds", mireds);
+		CHECK(m[kRed] > 0.05f && m[kGreen] > 0.05f && m[kBlue] > 0.01f, "white is mixed from all three");
+		CHECK(std::fabs(std::max({ m[kRed], m[kGreen], m[kBlue] }) - 1.0f) < 1e-4f, "normalised");
+	}
+	CHECK(rgb.FromMireds(153)[kBlue] > rgb.FromMireds(400)[kBlue] * 1.5f, "colder white has more blue");
+
+	const Mix rgb_red = rgb.FromXy(Xy{ 0.69f, 0.30f });
+
+	CHECK(rgb_red[kRed] > 0.999f && rgb_red[kGreen] < 0.01f && rgb_red[kBlue] < 0.01f, "red is red");
+
+	cal.ct_whites_only = true;
+	CHECK(MaxDiff(MakeModel(cal).FromMireds(250), rgb.FromMireds(250)) < 1e-5f, "ct-whites-only has no effect on RGB");
+
+	/* RGBW: one white LED on the cold white channel, never the warm one. */
+	cal = Calibration{};
+	cal.layout = Layout::kRgbw;
+	cal.cold_white_kelvin = 4000.0f;
+
+	const ColorModel rgbw = MakeModel(cal);
+
+	CHECK(rgbw.HasRgb() && rgbw.HasWhite(), "RGBW has both");
+
+	const Mix at_white = rgbw.FromMireds(250.0f);
+
+	CHECK(at_white[kColdWhite] > 0.999f && at_white[kWarmWhite] == 0, "at the LED's temperature: the white alone");
+	CHECK(at_white[kRed] < 0.02f && at_white[kGreen] < 0.02f && at_white[kBlue] < 0.02f, "with no RGB to speak of");
+
+	const Mix warmer = rgbw.FromMireds(370.0f);
+	const Mix colder = rgbw.FromMireds(153.0f);
+
+	CHECK(warmer[kWarmWhite] == 0 && colder[kWarmWhite] == 0, "warm white channel stays off");
+	CHECK(warmer[kColdWhite] > 0.3f && warmer[kRed] > warmer[kBlue], "warmer: white plus red");
+	CHECK(colder[kColdWhite] > 0.3f && colder[kBlue] > colder[kRed], "colder: white plus blue");
+
+	const Mix rgbw_red = rgbw.FromXy(Xy{ 0.69f, 0.30f });
+
+	CHECK(rgbw_red[kRed] > 0.999f && rgbw_red[kColdWhite] < 0.01f, "saturated red uses no white");
+
+	/* The default layout is unchanged by all this. */
+	const ColorModel full = MakeModel();
+
+	CHECK(full.layout() == Layout::kRgbCct && full.HasRgb() && full.HasWhite(), "default layout");
+}
+
 int main()
 {
 	TestPlanckianAndMcCamy();
@@ -673,6 +756,7 @@ int main()
 	TestLevelBeforeColorFromOff();
 	TestHomeAssistantChangeWhileOn();
 	TestCurrentLimiter();
+	TestLayouts();
 
 	std::printf("%d checks, %d failures\n", g_checks, g_failures);
 	return g_failures ? 1 : 0;

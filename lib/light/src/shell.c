@@ -15,12 +15,17 @@
 
 #define CHANNELS 5
 
-void zephome_light_set_raw(const uint8_t channels[CHANNELS]);
-void zephome_light_set_markers(void);
-int zephome_light_set_dither(int mode);
-void zephome_light_clear_raw(void);
-bool zephome_light_status(uint16_t output[CHANNELS], uint16_t *brightness, uint32_t *current_ma,
+int zephome_light_count(void);
+const char *zephome_light_name(int light);
+void zephome_light_set_raw(int light, const uint8_t channels[CHANNELS]);
+int zephome_light_set_markers(int light);
+int zephome_light_set_dither(int light, int mode);
+void zephome_light_clear_raw(int light);
+bool zephome_light_status(int light, uint16_t output[CHANNELS], uint16_t *brightness, uint32_t *current_ma,
 			  uint16_t *limit_scale);
+
+/* The light the commands act on ("light select"). */
+static int selected;
 
 static const char *const names[CHANNELS] = { "red", "green", "blue", "cold white", "warm white" };
 
@@ -38,14 +43,17 @@ static int cmd_raw(const struct shell *sh, size_t argc, char **argv)
 		}
 		values[i] = (uint8_t)v;
 	}
-	zephome_light_set_raw(values);
+	zephome_light_set_raw(selected, values);
 	shell_print(sh, "Raw output on; \"light auto\" returns control to Matter.");
 	return 0;
 }
 
 static int cmd_markers(const struct shell *sh, size_t argc, char **argv)
 {
-	zephome_light_set_markers();
+	if (zephome_light_set_markers(selected) != 0) {
+		shell_error(sh, "This light has no pixels to count.");
+		return -ENOTSUP;
+	}
 	shell_print(sh, "Counting pattern: every 10th pixel from the data input is red (10), green (20),");
 	shell_print(sh, "blue (30), magenta (40), cyan (50), yellow (60); the rest dim warm white.");
 	shell_print(sh, "\"light auto\" returns control to Matter.");
@@ -58,7 +66,11 @@ static int cmd_dither(const struct shell *sh, size_t argc, char **argv)
 
 	for (int i = 0; i < ARRAY_SIZE(modes); i++) {
 		if (strcmp(argv[1], modes[i]) == 0) {
-			return zephome_light_set_dither(i);
+			if (zephome_light_set_dither(selected, i) != 0) {
+				shell_error(sh, "This light's output does its own dithering.");
+				return -ENOTSUP;
+			}
+			return 0;
 		}
 	}
 	shell_error(sh, "expected none, spatial or temporal, got %s", argv[1]);
@@ -67,7 +79,7 @@ static int cmd_dither(const struct shell *sh, size_t argc, char **argv)
 
 static int cmd_auto(const struct shell *sh, size_t argc, char **argv)
 {
-	zephome_light_clear_raw();
+	zephome_light_clear_raw(selected);
 	return 0;
 }
 
@@ -77,9 +89,9 @@ static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 	uint16_t brightness;
 	uint32_t current_ma;
 	uint16_t scale;
-	bool raw = zephome_light_status(out, &brightness, &current_ma, &scale);
+	bool raw = zephome_light_status(selected, out, &brightness, &current_ma, &scale);
 
-	shell_print(sh, "mode: %s", raw ? "raw" : "matter");
+	shell_print(sh, "light %d (%s), mode: %s", selected, zephome_light_name(selected), raw ? "raw" : "matter");
 	shell_print(sh, "estimated current: %u mA", current_ma);
 	if (scale < 10000) {
 		shell_print(sh, "current limiter: active, output at %u.%02u %%", scale / 100, scale % 100);
@@ -91,7 +103,22 @@ static int cmd_status(const struct shell *sh, size_t argc, char **argv)
 	return 0;
 }
 
+static int cmd_select(const struct shell *sh, size_t argc, char **argv)
+{
+	char *end;
+	long v = strtol(argv[1], &end, 0);
+
+	if (*end != '\0' || v < 0 || v >= zephome_light_count()) {
+		shell_error(sh, "expected 0-%d, got %s", zephome_light_count() - 1, argv[1]);
+		return -EINVAL;
+	}
+	selected = (int)v;
+	shell_print(sh, "light %d (%s)", selected, zephome_light_name(selected));
+	return 0;
+}
+
 SHELL_STATIC_SUBCMD_SET_CREATE(light_cmds,
+	SHELL_CMD_ARG(select, NULL, "Pick the light the other commands act on: select <n>", cmd_select, 2, 0),
 	SHELL_CMD_ARG(raw, NULL,
 		      "Drive channels directly: raw <red> <green> <blue> <cold white> <warm white> (0-255)",
 		      cmd_raw, 6, 0),
