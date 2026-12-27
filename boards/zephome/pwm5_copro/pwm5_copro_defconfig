@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# The board's only UART is the link to the XIAO: no console.
+CONFIG_SERIAL=y

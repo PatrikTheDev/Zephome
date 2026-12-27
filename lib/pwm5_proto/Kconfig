@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config ZEPHOME_PWM5_PROTO
+	bool "PWM5 coprocessor wire protocol"
+	help
+	  Framing and message codecs for the link between the XIAO and the
+	  PWM5 controller's STM32 coprocessor. Shared by the coprocessor
+	  firmware and the Zephyr driver.

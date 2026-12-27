@@ -1,0 +1,61 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * The STM32F030C8T6 on the PWM5 controller (hardware/pwm5-controller). It
+ * has no crystal: 48 MHz comes from the internal 8 MHz oscillator through
+ * the PLL (HSI / 2 x 12). The timers, ADC and watchdog are programmed by
+ * the firmware itself, so they are not enabled here.
+ */
+
+/dts-v1/;
+#include <st/f0/stm32f030X8.dtsi>
+#include <st/f0/stm32f030c8tx-pinctrl.dtsi>
+
+/ {
+	model = "Zephome PWM5 controller coprocessor";
+	compatible = "zephome,pwm5-copro";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+	};
+};
+
+&clk_hsi {
+	status = "okay";
+};
+
+&pll {
+	/* Not used with HSI on this chip: the input is always HSI / 2. */
+	prediv = <1>;
+	mul = <12>;
+	clocks = <&clk_hsi>;
+	status = "okay";
+};
+
+&rcc {
+	clocks = <&pll>;
+	clock-frequency = <DT_FREQ_M(48)>;
+	ahb-prescaler = <1>;
+	apb1-prescaler = <1>;
+};
+
+/* The XIAO's TX floats while it is in reset or updating: hold the line idle. */
+&usart1_rx_pa10 {
+	bias-pull-up;
+};
+
+/* Link to the XIAO (D6/D7); the ROM bootloader uses the same pins. One
+ * priority below the PWM interrupt, which must not be held up. */
+&usart1 {
+	interrupts = <27 1>;
+	pinctrl-0 = <&usart1_tx_pa9 &usart1_rx_pa10>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};
+
+/* Ports without connected pins: every byte of the 8 KiB RAM counts. */
+&gpioc { status = "disabled"; };
+&gpiod { status = "disabled"; };
+&gpiof { status = "disabled"; };

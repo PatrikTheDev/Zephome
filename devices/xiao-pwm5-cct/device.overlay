@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * PWM5 controller with one CCT strip on the right-hand end of its LED OUT
+ * terminal: W1 (cold white), W2 (warm white), V+.
+ */
+
+#include "../pwm5.dtsi"
+
+&pwm5 {
+	/*
+	 * Current of each output's LEDs at 100 % duty (R, G, B, W1, W2), in
+	 * mA. Placeholders: measure your strip ("pwm5 raw", see the README)
+	 * and set them, since the current limiter works from these.
+	 */
+	output-current-ma = <0 0 0 4000 4000>;
+
+	/*
+	 * Switching layout: cold white ends at the period end and warm white
+	 * starts there. A CCT light keeps the two at 100 % together or less,
+	 * so they are never on at the same time.
+	 */
+	trail-outputs = <3>;
+};
+
+/ {
+	light: light {
+		compatible = "zephome,pwm5-light";
+		pwm5 = <&pwm5>;
+		layout = "cct";
+		/* Terminal of cold white, warm white. */
+		outputs = <3 4>;
+
+		cold-white-kelvin = <6500>;
+		warm-white-kelvin = <2700>;
+		/* Colour temperature range offered over Matter: exactly the two
+		 * white LEDs, 6500 K (153 mireds) to 2700 K (370 mireds). */
+		min-mireds = <153>;
+		max-mireds = <370>;
+		min-brightness-permille = <1>;
+	};
+};

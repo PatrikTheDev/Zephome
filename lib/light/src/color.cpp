@@ -277,6 +277,12 @@ ColorModel::Vec3 ColorModel::XyzToRgbDrive(const Vec3 &xyz) const
 void ColorModel::Init(const Calibration &cal)
 {
 	cal_ = cal;
+	if (cal.layout == Layout::kRgbw) {
+		/* One white: both ends of the white pair are that LED. */
+		cal_.warm_white_kelvin = cal.cold_white_kelvin;
+		cal_.warm_white = cal.cold_white;
+		cal_.flux[kWarmWhite] = cal.flux[kColdWhite];
+	}
 	primaries_[0] = cal.red;
 	primaries_[1] = cal.green;
 	primaries_[2] = cal.blue;
@@ -307,17 +313,17 @@ void ColorModel::Init(const Calibration &cal)
 	xyz_to_rgb_[2][1] = (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * inv;
 	xyz_to_rgb_[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * inv;
 
-	const Xy cw_planck = color::PlanckianXy(cal.cold_white_kelvin);
-	const Xy ww_planck = color::PlanckianXy(cal.warm_white_kelvin);
+	const Xy cw_planck = color::PlanckianXy(cal_.cold_white_kelvin);
+	const Xy ww_planck = color::PlanckianXy(cal_.warm_white_kelvin);
 
-	cal_.cold_white = cal.cold_white.x > 0.0f ? cal.cold_white : cw_planck;
-	cal_.warm_white = cal.warm_white.x > 0.0f ? cal.warm_white : ww_planck;
+	cal_.cold_white = cal_.cold_white.x > 0.0f ? cal_.cold_white : cw_planck;
+	cal_.warm_white = cal_.warm_white.x > 0.0f ? cal_.warm_white : ww_planck;
 	cw_offset_ = Sub(cal_.cold_white, cw_planck);
 	ww_offset_ = Sub(cal_.warm_white, ww_planck);
-	cw_mireds_ = 1e6f / cal.cold_white_kelvin;
-	ww_mireds_ = 1e6f / cal.warm_white_kelvin;
-	cw_xyz_ = XyToXyz(cal_.cold_white, cal.flux[kColdWhite]);
-	ww_xyz_ = XyToXyz(cal_.warm_white, cal.flux[kWarmWhite]);
+	cw_mireds_ = 1e6f / cal_.cold_white_kelvin;
+	ww_mireds_ = 1e6f / cal_.warm_white_kelvin;
+	cw_xyz_ = XyToXyz(cal_.cold_white, cal_.flux[kColdWhite]);
+	ww_xyz_ = XyToXyz(cal_.warm_white, cal_.flux[kWarmWhite]);
 }
 
 Xy ColorModel::ClampToGamut(Xy p) const
@@ -359,16 +365,22 @@ Mix ColorModel::Decompose(Xy xy, bool allow_rgb) const
 	/* White pair: the mix of the two white LEDs closest in chromaticity to
 	 * the target, as drives a (cold) + b (warm) = 1. Mixing XYZ weights each
 	 * LED's chromaticity by X+Y+Z, so solve for the drive split. */
-	float t;
+	float a = 1.0f;
+	float b = 0.0f;
 
-	ClosestOnSegment(xy, cal_.warm_white, cal_.cold_white, &t);
+	if (cal_.layout == Layout::kRgbCct || cal_.layout == Layout::kCct) {
+		float t;
 
-	const float s_cw = cw_xyz_.v[0] + cw_xyz_.v[1] + cw_xyz_.v[2];
-	const float s_ww = ww_xyz_.v[0] + ww_xyz_.v[1] + ww_xyz_.v[2];
-	const float a = t * s_ww / ((1.0f - t) * s_cw + t * s_ww);
-	const float b = 1.0f - a;
+		ClosestOnSegment(xy, cal_.warm_white, cal_.cold_white, &t);
 
-	if (!allow_rgb) {
+		const float s_cw = cw_xyz_.v[0] + cw_xyz_.v[1] + cw_xyz_.v[2];
+		const float s_ww = ww_xyz_.v[0] + ww_xyz_.v[1] + ww_xyz_.v[2];
+
+		a = t * s_ww / ((1.0f - t) * s_cw + t * s_ww);
+		b = 1.0f - a;
+	}
+
+	if (cal_.layout == Layout::kCct || (!allow_rgb && cal_.layout != Layout::kRgb)) {
 		return { 0.0f, 0.0f, 0.0f, a, b };
 	}
 
@@ -395,7 +407,7 @@ Mix ColorModel::Decompose(Xy xy, bool allow_rgb) const
 			w = std::min(w, rgb_target.v[i] / rgb_white.v[i]);
 		}
 	}
-	if (!std::isfinite(w)) {
+	if (!std::isfinite(w) || cal_.layout == Layout::kRgb) {
 		w = 0.0f;
 	}
 	w = std::max(0.0f, w);
@@ -413,7 +425,7 @@ Mix ColorModel::Decompose(Xy xy, bool allow_rgb) const
 	const float norm = std::max({ mix[kRed], mix[kGreen], mix[kBlue], w });
 
 	if (norm <= 1e-9f) {
-		return { 0.0f, 0.0f, 0.0f, a, b };
+		return cal_.layout == Layout::kRgb ? Mix{ 1.0f, 1.0f, 1.0f, 0.0f, 0.0f } : Mix{ 0.0f, 0.0f, 0.0f, a, b };
 	}
 	for (float &v : mix) {
 		v /= norm;
@@ -465,7 +477,8 @@ Mix ColorModel::FromXy(Xy xy) const
 Xy ColorModel::MiredsToXy(float mireds) const
 {
 	const Xy p = color::PlanckianXy(1e6f / std::max(mireds, 1.0f));
-	const float f = Clamp01((mireds - cw_mireds_) / (ww_mireds_ - cw_mireds_));
+	const float span = ww_mireds_ - cw_mireds_;
+	const float f = span > 0.0f ? Clamp01((mireds - cw_mireds_) / span) : 0.0f;
 
 	return { p.x + cw_offset_.x * (1.0f - f) + ww_offset_.x * f,
 		 p.y + cw_offset_.y * (1.0f - f) + ww_offset_.y * f };

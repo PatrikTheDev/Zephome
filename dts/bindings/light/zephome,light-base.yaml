@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# Properties every Zephome light has: its channels, its Matter endpoint and
+# its colour calibration.
+
+properties:
+  layout:
+    type: string
+    default: "rgbcct"
+    enum:
+      - "rgbcct"
+      - "rgbw"
+      - "rgb"
+      - "cct"
+    description: |
+      Which LEDs the light has.
+      rgbcct: red, green, blue, cold white, warm white.
+      rgbw: red, green, blue and one white, whose temperature and
+        chromaticity are cold-white-kelvin / cold-white-xy.
+      rgb: red, green, blue; whites are mixed from them.
+      cct: cold white and warm white only. Offer it over Matter as a Color
+        Temperature Light: every request lands on a mix of the two whites.
+
+  matter-endpoint:
+    type: int
+    default: 1
+    description: The Matter endpoint (in the device's ZAP data model) this light is.
+
+  red-xy:
+    type: array
+    default: [6900, 3000]
+  green-xy:
+    type: array
+    default: [1700, 7000]
+  blue-xy:
+    type: array
+    default: [1350, 400]
+
+  cold-white-kelvin:
+    type: int
+    default: 6500
+  warm-white-kelvin:
+    type: int
+    default: 2700
+
+  cold-white-xy:
+    type: array
+    description: Measured chromaticity of the cold white LED. Defaults to the Planckian locus at cold-white-kelvin.
+  warm-white-xy:
+    type: array
+    description: Measured chromaticity of the warm white LED. Defaults to the Planckian locus at warm-white-kelvin.
+
+  luminous-flux:
+    type: array
+    default: [30, 60, 10, 100, 100]
+    description: Relative luminous flux of red, green, blue, cold white and warm white at full drive.
+
+  min-mireds:
+    type: int
+    default: 153
+    description: Coldest colour temperature offered over Matter (153 = 6500 K).
+  max-mireds:
+    type: int
+    default: 500
+    description: |
+      Warmest colour temperature offered over Matter (500 = 2000 K).
+      Temperatures outside the two whites are reached by adding RGB.
+
+  min-brightness-permille:
+    type: int
+    default: 4
+    description: |
+      Light output at the lowest Matter level (1), in permille of full
+      output. Lower is dimmer, but at 8 bits per channel the very lowest
+      levels rely more on dithering.
+
+  hs-srgb:
+    type: boolean
+    description: |
+      Treat Matter hue/saturation as plain sRGB. By default saturation is
+      stretched so 100 % reaches the edge of the LEDs' own gamut, which
+      gives the deep colours people expect from a coloured light.
+
+  ct-whites-only:
+    type: boolean
+    description: |
+      In colour temperature mode, between the two white LEDs' temperatures,
+      mix only the white channels. By default the RGB channels make a small
+      correction to put the mix exactly on the black-body curve.

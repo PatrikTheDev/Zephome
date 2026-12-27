@@ -1,3 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0
 add_subdirectory_ifdef(CONFIG_ZEPHOME_BOOT_HOLD boot_hold)
 add_subdirectory_ifdef(CONFIG_ZEPHOME_LIGHT light)
+add_subdirectory_ifdef(CONFIG_ZEPHOME_PWM5_PROTO pwm5_proto)

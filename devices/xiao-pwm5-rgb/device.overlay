@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * PWM5 controller with an RGB strip on its LED OUT terminal: V+ R G B.
+ */
+
+#include "../pwm5.dtsi"
+
+&pwm5 {
+	/*
+	 * Current of each output's LEDs at 100 % duty (R, G, B, W1, W2), in
+	 * mA. Placeholders: measure your strip ("pwm5 raw", see the README)
+	 * and set them, since the current limiter works from these.
+	 */
+	output-current-ma = <2000 2000 2000 0 0>;
+
+	/*
+	 * Switching layout: red starts at the period start; two thirds of a
+	 * period later green ends and blue starts. Up to a third each, the
+	 * three never overlap.
+	 */
+	trail-outputs = <1>;
+	phase-gb-permille = <667>;
+};
+
+/ {
+	light: light {
+		compatible = "zephome,pwm5-light";
+		pwm5 = <&pwm5>;
+		layout = "rgb";
+		/* Terminal of red, green, blue. */
+		outputs = <0 1 2>;
+
+		/* Colour temperature range offered over Matter, mixed from RGB:
+		 * 6500 K (153 mireds) to 2700 K (370 mireds). */
+		min-mireds = <153>;
+		max-mireds = <370>;
+		min-brightness-permille = <1>;
+	};
+};

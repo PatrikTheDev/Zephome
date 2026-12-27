@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config ZEPHOME_PWM5
+	bool "PWM5 controller (STM32 coprocessor on a UART)"
+	default y
+	depends on DT_HAS_ZEPHOME_PWM5_ENABLED
+	select SERIAL
+	select UART_INTERRUPT_DRIVEN
+	select UART_USE_RUNTIME_CONFIGURE
+	select GPIO
+	select FPU if CPU_HAS_FPU
+	select ZEPHOME_PWM5_PROTO
+	help
+	  Driver for the PWM5 LED controller board: sends the five output
+	  duties to its STM32F030 coprocessor, limits the load from a model of
+	  the attached LEDs, and programs the coprocessor with the firmware
+	  image it carries whenever the coprocessor runs anything else.
+
+if ZEPHOME_PWM5
+
+config ZEPHOME_PWM5_INIT_PRIORITY
+	int "PWM5 init priority"
+	default 80
+	help
+	  After the UART and GPIO drivers.
+
+module = ZEPHOME_PWM5
+module-str = pwm5
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # ZEPHOME_PWM5

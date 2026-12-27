@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  A light on outputs of a PWM5 controller: RGB + CCT, RGBW, RGB or CCT
+  strips, depending on "layout". Two lights can share one controller, for
+  example two CCT strips.
+
+  The light engine converts every colour request (hue/saturation, CIE xy,
+  colour temperature) to a chromaticity and then to channel drives, using
+  the calibration below. Chromaticities are CIE 1931 x/y multiplied by
+  10000. Luminous fluxes are relative, in any unit, with each channel at
+  100 %, and always have five entries (red, green, blue, cold white, warm
+  white); entries for channels the layout doesn't have are ignored.
+
+  The current limits are the controller's (zephome,pwm5), since they cover
+  everything wired to it.
+
+compatible: "zephome,pwm5-light"
+
+include: zephome,light-base.yaml
+
+properties:
+  pwm5:
+    type: phandle
+    required: true
+    description: The zephome,pwm5 controller.
+
+  outputs:
+    type: array
+    required: true
+    description: |
+      The controller output (0 R, 1 G, 2 B, 3 W1, 4 W2 terminal) of each of
+      the layout's channels, in the order red, green, blue, cold white,
+      warm white, leaving out the channels the layout doesn't have:
+      rgbcct 5 entries, rgbw 4 (red, green, blue, white), rgb 3, cct 2
+      (cold white, warm white).
