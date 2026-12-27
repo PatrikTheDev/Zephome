@@ -52,12 +52,13 @@ FIXED = {
     "R9": (33.6, 7.45, 90), "R8": (35.2, 7.45, 90), "R10": (36.8, 7.45, 90),
     # Regulator and local input bank
     "U1": (51.6, 10.0, 90), "L1": (43.3, 9.4, 0),
-    "C2": (45.7, 17.45, 270), "C3": (49.1, 17.45, 270), "C13": (52.5, 17.65, 270),
-    "C4": (53.0, 14.5, 0), "C5": (50.5, 5.45, 180),
+    "C2": (45.7, 17.45, 270), "C3": (49.1, 17.55, 270), "C13": (52.5, 17.65, 270),
+    "C4": (50.7, 14.5, 180), "C5": (50.5, 5.45, 180),
     "C7": (43.38, 5.65, 0), "C6": (43.2, 13.2, 0),
     "R3": (55.9, 6.6, 180), "R4": (55.9, 8.2, 0), "R2": (55.9, 11.3, 0),
     "C14": (38.95, 8.55, 270),
     "JP1": (34.08, 3.0, 90), "JP2": (27.80, 2.95, 90),
+    "F4": (31.2, 6.85, 90), "D6": (40.6, 16.0, 0), "D7": (3.8, 19.52, 0),
     "D4": (28.45, 9.53, 180), "R5": (58, 15.1, 180), "D3": (57, 17.0, 180),
     "R11": (44.45, 1.65, 0), "J4": (49.0, 1.8, 90),
     "D5": (57.75, 1.35, 0), "R12": (57.75, 3.15, 0), "C10": (57.75, 4.75, 180),
@@ -336,10 +337,10 @@ def antenna_keepout(board):
 
 
 LABELS = [
-    ("+", 9.8, 19.6, 0, 0.9), ("-", 9.8, 32.7, 0, 0.9),
-    ("PWR IN", 4.5, 19.6, 0, 0.85), ("6A TOTAL", 4.7, 32.7, 0, 0.8),
-    ("F3 10A", 13.2, 20.5, 0, 0.8), ("PIXEL2  0.2", 16.8, 34.45, 0, 0.85),
-    ("RUN", 29.1, 0.85, 0, 0.8), ("USB: OPEN", 29.1, 5.3, 0, 0.8),
+    ("+", 6.7, 19.6, 0, 0.9), ("-", 9.8, 32.7, 0, 0.9),
+    ("PWR IN", 9.4, 19.45, 0, 0.85), ("6A TOTAL", 4.7, 32.7, 0, 0.8),
+    ("F3 10A", 14.4, 20.5, 0, 0.8), ("PIXEL2  0.3", 16.8, 34.45, 0, 0.85),
+    ("RUN", 29.1, 0.85, 0, 0.8), ("USB: OPEN", 28.6, 5.05, 0, 0.8),
     ("5V ONLY", 34.0, 0.85, 0, 0.8), ("BUCK", 40.1, 0.85, 0, 0.8),
     ("1-2", 34.95, 5.3, 0, 0.8), ("2-3", 38.55, 5.3, 0, 0.8),
     ("SENSOR", 44.68, 3.85, 0, 0.8),
@@ -414,11 +415,18 @@ def power_copper(board, net, fps):
     # Supply the buck from upstream of the current sense taps.
     # The feed drops through the pour, south of the signal corridor on the bottom layer.
     via(board, net["VIN"], 34.6, 22.6)
-    track(board, net["VIN"], [p("JP1",1), (31.48,5.44), (31.48,20.58), (31.9,21)], 0.55)
+    # F4 sits in the 5 V bypass feed, close to JP1.
+    f4 = sorted((p("F4",1), p("F4",2)), key=lambda q: q[1])   # north pad first
+    names = {p("F4",1): "VIN", p("F4",2): "VIN_BYP"}
+    assert names[f4[0]] == "VIN_BYP", "F4 is the wrong way round: its JP1 side must face north"
+    track(board, net["VIN_BYP"], [p("JP1",1), (31.2,5.88), f4[0]], 0.55)
+    track(board, net["VIN"], [f4[1], (31.2,9.6), (31.48,9.88), (31.48,20.58), (31.9,21)], 0.55)
     via(board, net["VIN"], 43.7, 16.4)
     track(board, net["VIN"], [(34.6,22.6), (37.5,22.6), (43.7,16.4)], 0.8, layer=B)
-    via(board, net["GND"], 54.85, 14.5)
-    track(board, net["GND"], [p("C4",2), (54.85,14.5)], 0.5)
+    # C4 bridges VIN (pins 2, 3) and GND (pin 1) directly, as the datasheet asks.
+    track(board, net["GND"], [p("C4",2), (49.69,13.45), p("U1",1)], 0.5)
+    via(board, net["GND"], 48.6, 13.7)
+    track(board, net["GND"], [p("C4",2), (48.6,13.7)], 0.5)
     for x in (45.7,49.1):
         via(board, net["GND"], x, 20.05, d=0.65, drill=0.25)
         track(board, net["GND"], [(x,18.925),(x,20.05)], 0.6)
@@ -460,7 +468,7 @@ def monitor_signals(board, net, fps):
     track(board, net["DATA2"], [j(4), (11.0,15.6), (10.6,15.2), (7.6,15.2), (7.19,15.61), (7.19,19.35),
                                 (7.64,19.8), (37.2,19.8), (38.96,18.04)], 0.2, layer=B)
     via(board, net["DATA2"], 38.96, 18.04, d=0.7, drill=0.3)
-    track(board, net["DATA2"], [(38.96,18.04), (55.0,18.04)], 0.2)   # under the input capacitors
+    track(board, net["DATA2"], [(38.96,18.04), (54.7,18.04)], 0.2)   # under the input capacitors
     n = net["BTN"]
     track(board, n, [j(2), (5.92,19.75), (6.37,20.2), (37.9,20.2), (41.6,16.5), (41.6,4.6), (42.2,4.0),
                      (56.0,4.0), (57.75,2.25)], 0.2, layer=B)
@@ -478,6 +486,10 @@ def monitor_signals(board, net, fps):
                      (c9[0],21.25)], 0.25, layer=B)
     via(board, n, c9[0], 21.25, d=0.7, drill=0.3)
     track(board, n, [(c9[0],21.25), c9], 0.25)
+    # Sensor input clamp, beside the XIAO pin it protects.
+    track(board, net["BTN"], [j(2), (5.92,18.65), pad_pos(fps["D7"],"2")], 0.2)
+    via(board, n, 1.9, 19.52, d=0.7, drill=0.3)
+    track(board, n, [pad_pos(fps["D7"],"1"), (1.9,19.52)], 0.25)
     track(board, n, [pad_pos(fps["U3"],"6"), (33.975,14.475), c9,
                      (32.1,14.475), (32.1,7.125), (32.6,6.625)] +
           [pad_pos(fps[r],"2") for r in ("R9", "R8", "R10")], 0.2)

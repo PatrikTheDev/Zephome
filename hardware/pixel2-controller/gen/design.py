@@ -19,7 +19,7 @@ FP_PWR = "pixel2:ScrewTerminal_DEGSON_DG128-5.0-02P"
 FP_STRIP = "pixel2:ScrewTerminal_DEGSON_DG381-3.5-03P"
 
 LCSC = {
-    "10R": "C22859", "33R": "C23140", "1k": "C21190", "2.2k": "C4190", "4.7k": "C23162", "10k": "C25804",
+    "10R": "C22859", "33R": "C23140", "2.2k": "C4190", "4.7k": "C23162", "10k": "C25804",
     "30k": "C22984", "120k": "C25808", "100R_1206": "C17901",
     "100n": "C14663", "10n": "C57112", "22u25": "C12891",
 }
@@ -47,8 +47,9 @@ B = "Power input"
 part("J1", "Connector:Screw_Terminal_01x02", "PWR IN 5-24V", FP_PWR,
      {1: "VIN_RAW", 2: "GND"}, B, tht=True,
      mpn="DEGSON DG128-5.0-02P-14-00Z(H) (TME DG128-5.0-02P14); alternative KF128-5.0-2P (LCSC C474950)")
-part("F3", "Device:Fuse", "10A", "Fuse:Fuse_Littelfuse-NANO2-451_453",
-     {1: "VIN_RAW", 2: "FUSED"}, B, lcsc="C44479", mpn="0451010.MRL")
+# Slow-blow: it has to outlast the 5 A output fuses on a strip short and open only on a sustained overload.
+part("F3", "Device:Fuse", "10A slow", "Fuse:Fuse_Littelfuse-NANO2-451_453",
+     {1: "VIN_RAW", 2: "FUSED"}, B, lcsc="C136391", mpn="JDT JFC2410-2100TS (time-lag); alternative Littelfuse 0452010.MRL")
 for ref in ("Q1", "Q2"):
     part(ref, "pixel2:PMOS_SO8", "AO4485", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
          {1: "VIN", 2: "VIN", 3: "VIN", 4: "PGATE", 5: "FUSED", 6: "FUSED", 7: "FUSED", 8: "FUSED"},
@@ -77,7 +78,12 @@ R("R4", "30k", "BUCK_FB", "GND", B)
 C("C6", "22u 25V", "BUCK_5V", "GND", B, fp=FP_C1206, label="22u25")
 C("C7", "22u 25V", "BUCK_5V", "GND", B, fp=FP_C1206, label="22u25")
 part("JP1", "Connector_Generic:Conn_01x03", "LOGIC", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
-     {1: "VIN", 2: "+5V", 3: "BUCK_5V"}, B, tht=True, mpn="1x3 2.54 mm header + shunt (2-3 buck, 1-2 5V ONLY)")
+     {1: "VIN_BYP", 2: "+5V", 3: "BUCK_5V"}, B, tht=True, mpn="1x3 2.54 mm header + shunt (2-3 buck, 1-2 5V ONLY)")
+# JP1 on 1-2 with more than 5 V applied: D6 clamps the logic rail and F4 opens.
+part("F4", "Device:Fuse", "1A fast", "Fuse:Fuse_0603_1608Metric", {1: "VIN", 2: "VIN_BYP"}, B,
+     lcsc="C2838884", mpn="prosemi 0603FA-1HF")
+part("D6", "Device:D_Zener", "SMF5.0A", "Diode_SMD:D_SOD-123F", {1: "+5V", 2: "GND"}, B,
+     lcsc="C19077497", mpn="SMF5.0A")
 C("C14", "22u 25V", "+5V", "GND", B, fp=FP_C1206, label="22u25")
 R("R5", "2.2k", "+5V", "LED_PWR_A", B)
 part("D3", "Device:LED", "red", "LED_SMD:LED_0603_1608Metric", {1: "GND", 2: "LED_PWR_A"}, B, lcsc="C2286")
@@ -114,7 +120,10 @@ B = "Input"
 part("J4", "Connector_Generic:Conn_01x03", "SENSOR", "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
      {1: "SENS_5V", 2: "BTN_T", 3: "GND"}, B, mpn="2.54 mm pin header or socket, JST-XH, or wires soldered in", tht=True)
 R("R11", "100R", "+5V", "SENS_5V", B, fp=FP_R1206, lcsc=LCSC["100R_1206"])
-R("R12", "1k", "BTN_T", "BTN", B)
+R("R12", "2.2k", "BTN_T", "BTN", B)
+# A 5 V sensor output is clamped to the 3.3 V rail; R12 keeps that current under the rail's own load.
+part("D7", "Device:D_Schottky", "RB520S-30", "Diode_SMD:D_SOD-523", {1: "XIAO_3V3", 2: "BTN"}, B,
+     lcsc="C8522", mpn="RB520S-30")
 # no external pull-up: the firmware uses the XIAO's internal one, which saves a 3.3 V line across the board
 C("C10", "10n", "BTN", "GND", B)
 part("D5", "Device:D_TVS", "ESD 5V", "Diode_SMD:D_SOD-323", {1: "BTN_T", 2: "GND"}, B, lcsc="C20615805", mpn="H5VLD3B")

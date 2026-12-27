@@ -1,6 +1,6 @@
 Designator,Qty,Value,MPN / description,LCSC,JLCPCB library,Footprint,Assembly
 J1,1,PWR IN 5-24V,DEGSON DG128-5.0-02P-14-00Z(H) (TME DG128-5.0-02P14); alternative KF128-5.0-2P (LCSC C474950),,,ScrewTerminal_DEGSON_DG128-5.0-02P,hand solder
-F3,1,10A,0451010.MRL,C44479,extended,Fuse_Littelfuse-NANO2-451_453,fab (SMD)
+F3,1,10A slow,JDT JFC2410-2100TS (time-lag); alternative Littelfuse 0452010.MRL,C136391,extended,Fuse_Littelfuse-NANO2-451_453,fab (SMD)
 "Q1,Q2",2,AO4485,AO4485,C51499,extended,SOIC-8_3.9x4.9mm_P1.27mm,fab (SMD)
 "R1,R10,R14,R15",4,10k,,C25804,basic/preferred,R_0603_1608Metric,fab (SMD)
 D2,1,12V,BZT52C12S,C19077447,basic/preferred,D_SOD-323,fab (SMD)
@@ -14,7 +14,9 @@ L1,1,10uH,SWPA5040S100MT,C84608,extended,IND-SMD_L5.0-W5.0,fab (SMD)
 R3,1,120k,,C25808,basic/preferred,R_0603_1608Metric,fab (SMD)
 "C6,C7,C14",3,22u 25V,,C12891,basic/preferred,C_1206_3216Metric,fab (SMD)
 JP1,1,LOGIC,"1x3 2.54 mm header + shunt (2-3 buck, 1-2 5V ONLY)",,,PinHeader_1x03_P2.54mm_Vertical,hand solder
-R5,1,2.2k,,C4190,basic/preferred,R_0603_1608Metric,fab (SMD)
+F4,1,1A fast,prosemi 0603FA-1HF,C2838884,extended,Fuse_0603_1608Metric,fab (SMD)
+D6,1,SMF5.0A,SMF5.0A,C19077497,extended,D_SOD-123F,fab (SMD)
+"R5,R12",2,2.2k,,C4190,basic/preferred,R_0603_1608Metric,fab (SMD)
 D3,1,red,,C2286,basic/preferred,LED_0603_1608Metric,fab (SMD)
 RS1,1,10m 3W,HoYLR2512-3W-10mR-1%,C5375464,extended,R_2512_6332Metric,fab (SMD)
 "R6,R7",2,10R,,C22859,basic/preferred,R_0603_1608Metric,fab (SMD)
@@ -25,7 +27,7 @@ D4,1,B5819W,B5819W SL,C8598,basic/preferred,D_SOD-123,fab (SMD)
 JP2,1,RUN,1x2 2.54 mm header + shunt (remove before USB),,,PinHeader_1x02_P2.54mm_Vertical,hand solder
 J4,1,SENSOR,"2.54 mm pin header or socket, JST-XH, or wires soldered in",,,PinHeader_1x03_P2.54mm_Vertical,hand solder
 R11,1,100R,,C17901,basic/preferred,R_1206_3216Metric,fab (SMD)
-R12,1,1k,,C21190,basic/preferred,R_0603_1608Metric,fab (SMD)
+D7,1,RB520S-30,RB520S-30,C8522,extended,D_SOD-523,fab (SMD)
 C10,1,10n,,C57112,basic/preferred,C_0603_1608Metric,fab (SMD)
 D5,1,ESD 5V,H5VLD3B,C20615805,basic/preferred,D_SOD-323,fab (SMD)
 "U2,U4",2,SN74AHCT1G125DBVR,SN74AHCT1G125DBVR,C7484,extended,SOT-23-5,fab (SMD)

@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 KPY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 PASSES="${1:-8}"
+FREEROUTING="${FREEROUTING:-$HOME/.local/bin/freerouting-cli}"
 WORK="${PIXEL2_WORK:-$(mktemp -d)}"
 quiet() { sed -E '/[Ff]ontconfig|stdpbase|memory leak|^Done\.?$|^Plotted/d'; }
 
@@ -14,7 +15,7 @@ kicad-cli sch erc --exit-code-violations --severity-all -o "$WORK/erc.rpt" ../pi
 erc=$!
 $KPY gen_pcb.py 2>&1 | quiet
 $KPY route.py export ../pixel2.kicad_pcb "$WORK/pixel2.dsn" 2>&1 | quiet
-~/.local/bin/freerouting-cli -de "$WORK/pixel2.dsn" -do "$WORK/pixel2.ses" --router.autorouter.max_passes="$PASSES" --router.neck_width_um=200 ${ROUTER_ARGS:-} 2>&1 \
+"$FREEROUTING" -de "$WORK/pixel2.dsn" -do "$WORK/pixel2.ses" --router.autorouter.max_passes="$PASSES" --router.neck_width_um=200 ${ROUTER_ARGS:-} 2>&1 \
   | grep -E 'Auto-routing stage completed|Optimization stage completed|ERROR'  || echo "(router printed no stage summary)"
 $KPY route.py import ../pixel2.kicad_pcb "$WORK/pixel2.ses" 2>&1 | quiet
 $KPY post_route.py ../pixel2.kicad_pcb 2>&1 | quiet

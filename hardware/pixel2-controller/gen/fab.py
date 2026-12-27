@@ -25,7 +25,7 @@ PCB = os.path.join(PROJ, "pixel2.kicad_pcb")
 SCH = os.path.join(PROJ, "pixel2.kicad_sch")
 LAYERS = "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 
-EXTENDED = {"C51499", "C5219310", "C84608", "C5375464", "C2868250", "C7484", "C44479", "C49296968", "C3720742"}
+EXTENDED = {"C51499", "C5219310", "C84608", "C5375464", "C2868250", "C7484", "C136391", "C2838884", "C19077497", "C8522", "C49296968", "C3720742"}
 
 # JLCPCB's 0 degrees for these parts differs from KiCad's. Degrees added to KiCad's rotation (CCW positive).
 # Only the LMR38010 value was read off JLCPCB's placement preview (for PWM5). The others are guesses from similar packages and must be checked in the preview: pin 1 of the part has to sit on pad 1.
