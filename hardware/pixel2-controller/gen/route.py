@@ -13,7 +13,7 @@ mode, board_path, io_path = sys.argv[1:4]
 out = sys.argv[4] if len(sys.argv) > 4 else board_path
 b = pcbnew.LoadBoard(board_path)
 # Nets that are connected only through copper zones; the autorouter must not add tracks for them.
-ZONE_ONLY = ["/VIN_RAW", "/VOUT1", "/VOUT2"]
+ZONE_ONLY = ["/VIN_RAW", "/FUSED", "/VOUT1", "/VOUT2"]
 
 if mode == "export":
     if not pcbnew.ExportSpecctraDSN(b, io_path):
@@ -24,6 +24,18 @@ if mode == "export":
     head, k = re.subn(r"\(plane /GND \(polygon F\.Cu[^)]*\)\)", "", head)
     if k != 1:
         raise SystemExit(f"expected one top GND plane in the DSN, found {k}")
+    # Freerouting can attach a via even to a tiny SMD pad. Reserve its mask
+    # opening on both signal layers. The region blocks vias only, not routes.
+    obstacles = []
+    for fp in b.GetFootprints():
+        for pad in fp.Pads():
+            if pad.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
+                continue
+            bb = pad.GetBoundingBox()
+            for layer in ("F.Cu", "B.Cu"):
+                obstacles.append(f'    (via_keepout "" (rect {layer} {bb.GetLeft()/1000:g} {-bb.GetBottom()/1000:g} '
+                                 f'{bb.GetRight()/1000:g} {-bb.GetTop()/1000:g}))')
+    head = head.replace("    (boundary", "\n".join(obstacles) + "\n    (boundary", 1)
     for n in ZONE_ONLY:
         net, k = re.subn(r"\(net " + re.escape(n) + r"\s*\(pins[^)]*\)\s*\)", "", net)
         if k != 1:

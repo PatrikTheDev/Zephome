@@ -25,7 +25,7 @@ PCB = os.path.join(PROJ, "pixel2.kicad_pcb")
 SCH = os.path.join(PROJ, "pixel2.kicad_sch")
 LAYERS = "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 
-EXTENDED = {"C51499", "C5219310", "C84608", "C5375464", "C49851", "C7484"}
+EXTENDED = {"C51499", "C5219310", "C84608", "C5375464", "C2868250", "C7484", "C44479", "C49296968", "C3720742"}
 
 # JLCPCB's 0 degrees for these parts differs from KiCad's. Degrees added to KiCad's rotation (CCW positive).
 # Only the LMR38010 value was read off JLCPCB's placement preview (for PWM5). The others are guesses from similar packages and must be checked in the preview: pin 1 of the part has to sit on pad 1.
@@ -33,7 +33,7 @@ JLC_ROTATION = {
     "C5219310": -90,   # LMR38010, SOIC-8 PowerPAD
     "C51499": -90,     # AO4485, SOIC-8
     "C7484": 180,      # SN74AHCT1G125DBVR, SOT-23-5 (as PWM5's SOT-23-3)
-    "C49851": -90,     # INA226AIDGSR, VSSOP-10
+    "C2868250": -90,     # INA238AIDGSR, VSSOP-10
 }
 
 
@@ -78,7 +78,7 @@ def main():
 
     fab_refs = {r for r, p in parts.items() if assembly(p) == "fab (SMD)"}
     with open(os.path.join(FAB, "pixel2-cpl-jlcpcb.csv"), "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
         placed = set()
         for r in rows:
@@ -97,20 +97,20 @@ def main():
         key = (p["value"], p["footprint"], p["lcsc"])
         groups.setdefault(key, []).append(ref)
     with open(os.path.join(FAB, "pixel2-bom-jlcpcb.csv"), "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["Comment", "Designator", "Footprint", "LCSC Part #"])
         for (value, fp, lcsc), refs in groups.items():
             w.writerow([value, ",".join(refs), fp.split(":")[1], lcsc])
 
     with open(os.path.join(FAB, "pixel2-bom-full.csv"), "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["Designator", "Qty", "Value", "MPN / description", "LCSC", "JLCPCB library", "Footprint", "Assembly"])
         full = OrderedDict()
         for p in design.PARTS:
             key = (p["value"], p["footprint"], p.get("lcsc"), p.get("mpn"), assembly(p))
             full.setdefault(key, []).append(p["ref"])
         for (value, fp, lcsc, mpn, asm), refs in full.items():
-            lib = "" if not lcsc or asm != "fab (SMD)" else ("extended ($3 per order)" if lcsc in EXTENDED else "basic/preferred")
+            lib = "" if not lcsc or asm != "fab (SMD)" else ("extended" if lcsc in EXTENDED else "basic/preferred")
             w.writerow([",".join(refs), len(refs), value, mpn or "", lcsc or "", lib, fp.split(":")[1], asm])
 
     run("kicad-cli", "sch", "export", "pdf", "-o", os.path.join(FAB, "pixel2-schematic.pdf"), SCH)

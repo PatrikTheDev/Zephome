@@ -365,6 +365,10 @@
       },
       {
         "netclass": "Power",
+        "pattern": "/FUSED"
+      },
+      {
+        "netclass": "Power",
         "pattern": "/VLED"
       },
       {
@@ -382,6 +386,14 @@
       {
         "netclass": "Supply",
         "pattern": "/XIAO_5V"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "/BUCK_5V"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "/LOCAL_5V"
       },
       {
         "netclass": "Supply",

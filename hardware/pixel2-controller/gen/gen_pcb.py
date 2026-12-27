@@ -25,7 +25,7 @@ KICAD_FP = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints"
 LOCAL_FP = os.path.join(PROJ, "lib", "pixel2.pretty")
 NS = uuid.UUID("a3b0c7de-5b1e-4b51-9d0e-7c1f2e4d8a22")  # same namespace as gen_sch.py
 
-W, H = 63.2, 32.0
+W, H = 69.5, 35.5
 ORIGIN = (100.0, 60.0)  # where the board sits on the KiCad canvas
 
 def mm(v):
@@ -40,32 +40,34 @@ def pt(x, y):
 FIXED = {
     # left end: XIAO (USB-C out of the edge, antenna over the copper-free area) and the power input
     "J5": (11.0, 9.3, 90),
-    "J1": (5.4, 23.3, 270),     # pin 1 V+ above, pin 2 GND below; wire side 0.2 mm inside the edge
-    "Q1": (14.6, 23.4, 180),    # reverse-polarity FET: drain (input) left, source right
-    "D2": (18.1, 19.7, 180), "R1": (14.3, 19.7, 180),   # gate clamp and pull-down right at the gate
-    "D1": (20.6, 27.6, 270),    # TVS: cathode (VIN) up
-    "C1": (27.5, 27.2, 270), "C2": (33.9, 30.2, 0),
-    "H1": (24.4, 15.2, 0), "H2": (60.75, 3.0, 0),
-    # current sense: shunt between the input band and the fuses, INA226 above it
-    "RS1": (33.9, 23.4, 90),    # VIN below, VLED above
-    "R7": (31.3, 17.9, 180), "R6": (31.3, 15.65, 90), "C8": (30.75, 13.4, 180),
-    "U3": (30.0, 9.4, 270), "C9": (27.3, 10.2, 90),
-    "R9": (27.2, 5.4, 180), "R8": (27.2, 3.9, 180), "R10": (27.2, 2.4, 180),
-    # buck, above the fuses
-    "U1": (46.5, 11.2, 90), "L1": (38.2, 10.6, 0),
-    "C3": (42.5, 13.3, 90), "C4": (47.9, 15.8, 0), "C5": (45.4, 6.65, 180),
-    "C7": (38.1, 6.85, 0), "C6": (38.1, 14.4, 0),
-    "R3": (50.8, 7.8, 180), "R4": (50.8, 9.4, 0), "R2": (50.8, 12.5, 0),
-    "D4": (34.3, 6.0, 90), "R5": (34.1, 12.6, 180), "D3": (34.1, 14.2, 180),
-    # button header
-    "R11": (37.0, 1.5, 0), "J4": (41.5, 1.8, 90),
-    "D5": (50.4, 1.4, 0), "R12": (50.4, 3.1, 0), "C10": (50.4, 4.6, 180),
-    # data buffers and series resistors, next to the strip terminals
-    "U2": (56.2, 2.1, 180), "U4": (56.2, 5.75, 180), "C11": (53.4, 1.95, 270),
-    "R14": (53.4, 5.0, 90), "R15": (53.4, 8.05, 90), "R16": (60.3, 6.3, 0), "R17": (60.3, 7.8, 0),
-    # fuses and strip terminals, pin 1 (V+) at the bottom of each
-    "F1": (39.6, 18.7, 0), "F2": (39.6, 26.2, 0),
-    "J2": (59.2, 17.9, 90), "J3": (59.2, 29.6, 90),     # wire side 0.5 mm inside the edge
+    "J1": (5.4, 23.8, 270), "F3": (12.95, 25.8, 270),
+    "Q1": (18.8, 24.5, 180), "Q2": (18.8, 30.75, 180),
+    "D2": (22.5, 20.25, 180), "R1": (18.6, 20.25, 180),
+    "D1": (28.81, 15.75, 90), "C1": (29.75, 25.9, 270),
+    "H1": (24.4, 6.55, 0), "H2": (66.6, 3.0, 0),
+    # Four-wire shunt and INA238
+    "RS1": (39.4, 26.9, 90),
+    "R7": (36.8, 21.4, 180), "R6": (36.8, 19.15, 90), "C8": (36.25, 16.9, 180),
+    "U3": (35.5, 12.9, 270), "C9": (32.94, 13.7, 90),
+    "R9": (33.6, 7.45, 90), "R8": (35.2, 7.45, 90), "R10": (36.8, 7.45, 90),
+    # Regulator and local input bank
+    "U1": (51.6, 10.0, 90), "L1": (43.3, 9.4, 0),
+    "C2": (45.7, 17.45, 270), "C3": (49.1, 17.45, 270), "C13": (52.5, 17.65, 270),
+    "C4": (53.0, 14.5, 0), "C5": (50.5, 5.45, 180),
+    "C7": (43.38, 5.65, 0), "C6": (43.2, 13.2, 0),
+    "R3": (55.9, 6.6, 180), "R4": (55.9, 8.2, 0), "R2": (55.9, 11.3, 0),
+    "C14": (38.95, 8.55, 270),
+    "JP1": (34.08, 3.0, 90), "JP2": (27.80, 2.95, 90),
+    "D4": (28.45, 9.53, 180), "R5": (58, 15.1, 180), "D3": (57, 17.0, 180),
+    "R11": (44.45, 1.65, 0), "J4": (49.0, 1.8, 90),
+    "D5": (57.75, 1.35, 0), "R12": (57.75, 3.15, 0), "C10": (57.75, 4.75, 180),
+    # Each AHCT has a short independent bypass at pin 5
+    "U2": (61.8, 3.95, 0), "U4": (61.8, 9.6, 0),
+    "C11": (62.0, 1.3, 180), "C12": (62.0, 6.95, 180),
+    "R14": (58.8, 7.05, 270), "R15": (58.8, 10.2, 270),
+    "R16": (66, 6.55, 0), "R17": (66, 9.5, 0),
+    "F1": (45.1, 22.2, 0), "F2": (45.1, 29.7, 0),
+    "J2": (65.5, 21.4, 90), "J3": (65.5, 33.1, 90),
 }
 ANCHOR = {}   # every part is placed by hand; auto_place() is only a fallback for new parts
 
@@ -333,11 +335,18 @@ def antenna_keepout(board):
     board.Add(z)
 
 
-LABELS = [  # text, x, y, angle, size
-    ("+", 8.6, 19.3, 0, 0.9), ("-", 11.4, 28.3, 0, 1.0), ("PWR IN", 14.9, 28.3, 0, 0.9), ("5-24V 6A", 14.75, 30.1, 0, 0.9),
-    ("V+", 53.95, 17.9, 90, 0.9), ("D", 53.95, 14.4, 90, 0.9), ("G", 53.95, 10.9, 90, 0.9),
-    ("V+", 53.95, 29.6, 90, 0.9), ("D", 53.95, 26.1, 90, 0.9), ("G", 53.95, 22.6, 90, 0.9),
-    ("5V", 41.5, 4.3, 0, 0.8), ("IN", 44.04, 4.3, 0, 0.8), ("G", 46.58, 4.3, 0, 0.8),
+LABELS = [
+    ("+", 9.8, 19.6, 0, 0.9), ("-", 9.8, 32.7, 0, 0.9),
+    ("PWR IN", 4.5, 19.6, 0, 0.85), ("6A TOTAL", 4.7, 32.7, 0, 0.8),
+    ("F3 10A", 13.2, 20.5, 0, 0.8), ("PIXEL2  0.2", 16.8, 34.45, 0, 0.85),
+    ("RUN", 29.1, 0.85, 0, 0.8), ("USB: OPEN", 29.1, 5.3, 0, 0.8),
+    ("5V ONLY", 34.0, 0.85, 0, 0.8), ("BUCK", 40.1, 0.85, 0, 0.8),
+    ("1-2", 34.95, 5.3, 0, 0.8), ("2-3", 38.55, 5.3, 0, 0.8),
+    ("SENSOR", 44.68, 3.85, 0, 0.8),
+    ("5V", 49.0, 4.1, 0, 0.8), ("IN", 51.54, 4.1, 0, 0.8), ("G", 54.08, 4.1, 0, 0.8),
+    ("V+", 60.15, 21.4, 90, 0.85), ("D", 60.15, 17.9, 90, 0.85), ("G", 60.15, 14.4, 90, 0.85),
+    ("V+", 60.15, 33.1, 90, 0.85), ("D", 60.15, 29.6, 90, 0.85), ("G", 60.15, 26.1, 90, 0.85),
+    ("1", 60.15, 19.5, 0, 0.85), ("2", 60.15, 31.15, 0, 0.85),
 ]
 
 
@@ -356,129 +365,138 @@ def silkscreen(board):
 def power_copper(board, net, fps):
     F, B = pcbnew.F_Cu, pcbnew.B_Cu
     solid = dict(clearance=0.3, thermal=False)
-    # input terminal -> FET drain
-    zone(board, net["VIN_RAW"], F, rect(2.2, 20.6, 13.1, 25.9), priority=5, name="VIN_RAW", **solid)
-    # FET source -> TVS, bulk capacitor -> shunt. Pin 4 (gate) is at the top of the source side.
-    zone(board, net["VIN"], F,
-         [(16.1, 22.2), (18.5, 22.2), (18.5, 18.9), (19.8, 18.9), (19.8, 20.2), (31.0, 20.2), (31.0, 25.2), (35.7, 25.2),
-          (35.7, 28.6), (33.4, 28.6), (33.4, 31.0), (31.4, 31.0), (31.4, 28.6), (28.8, 28.6), (28.8, 26.6), (18.7, 26.6),
-          (18.7, 25.9), (16.1, 25.9)], priority=5, name="VIN", **solid)
-    # shunt -> both fuses
-    zone(board, net["VLED"], F,
-         [(32.2, 19.6), (33.2, 18.8), (36.3, 18.8), (36.3, 17.1), (43.2, 17.1), (43.2, 31.2), (36.6, 31.2), (36.6, 23.4),
-          (34.4, 23.4), (34.4, 21.4), (32.2, 21.4)],
-         priority=5, name="VLED", **solid)
-    # fuse -> strip terminals
-    zone(board, net["VOUT1"], F,
-         [(46.0, 17.2), (51.2, 17.2), (51.2, 16.2), (60.6, 16.2), (60.6, 19.6), (51.2, 19.6), (51.2, 23.6), (46.0, 23.6)],
-         priority=5, name="VOUT1", **solid)
-    zone(board, net["VOUT2"], F,
-         [(46.0, 24.7), (51.2, 24.7), (51.2, 27.9), (60.6, 27.9), (60.6, 31.2), (46.0, 31.2)],
-         priority=5, name="VOUT2", **solid)
-    # buck: input capacitors and VIN/EN pins; inductor -> output capacitors
-    zone(board, net["VIN"], F,
-         [(41.3, 13.9), (43.7, 13.9), (43.7, 15.9), (45.5, 15.9), (45.5, 12.9), (47.75, 12.9), (47.75, 16.7), (41.3, 16.7)],
-         priority=6, name="VIN_buck", **solid)
-    zone(board, net["+5V"], F, rect(35.3, 5.5, 37.7, 15.7), priority=5, name="5V", **solid)
-
-    # keep autorouted tracks off the strip-current copper so it stays one solid piece
-    for pts in (rect(2.2, 20.6, 13.1, 25.9),                                               # VIN_RAW
-                rect(16.1, 22.2, 18.5, 25.9), rect(18.5, 18.9, 19.8, 20.2), rect(18.5, 20.2, 31.0, 26.6),  # VIN
-                rect(28.8, 26.6, 35.7, 28.6), rect(34.2, 25.2, 35.7, 28.6),
-                rect(31.2, 28.3, 33.4, 31.0),                                              # C2
-                rect(34.2, 21.4, 35.6, 25.2),                                              # under the shunt
-                rect(36.3, 17.1, 43.2, 31.2), rect(34.5, 19.6, 36.6, 21.4),                # VLED
-                rect(46.0, 17.2, 51.2, 23.6), rect(51.2, 16.2, 60.6, 19.6),                # VOUT1
-                rect(46.0, 24.7, 51.2, 31.2), rect(51.2, 27.9, 60.6, 31.2),                # VOUT2
-                rect(41.3, 13.9, 43.7, 16.7), rect(45.5, 14.6, 47.75, 16.7),               # buck input
-                rect(35.3, 8.3, 37.7, 15.7)):                                              # +5V, open at the top
+    # Keep the forward current path clear of signal tracks and the return intact underneath.
+    regions = {
+        "VIN_RAW": [(2.2,20.8), (14.5,20.8), (14.5,25), (10.3,25), (10.3,26.7), (2.2,26.7)],
+        "FUSED": [(11.1,26.55), (14.95,26.55), (14.95,21.6), (17.75,21.6),
+                  (17.75,33.2), (11.1,33.2)],
+        "VIN": [(20.3,23.3), (22.7,23.3), (22.7,19.5), (26.4,19.5), (26.4,17.6),
+                (31.7,17.6), (31.7,20.4), (35.4,20.4), (35.4,28.7), (41.2,28.7),
+                (41.2,34.3), (31.7,34.3), (31.7,27.7), (27,27.7), (27,33.6), (20.3,33.6),
+                (20.3,29.6), (22.7,29.6), (22.7,28), (20.3,28)],
+        "VLED": [(37.7,23.1), (38.7,22.3), (41.8,22.3), (41.8,20.6), (48.7,20.6),
+                 (48.7,34.7), (42.1,34.7), (42.1,26.9), (39.9,26.9), (39.9,24.9), (37.7,24.9)],
+        "VOUT1": [(51.5,20.7), (56.7,20.7), (56.7,19.7), (67.5,19.7), (67.5,23.2),
+                  (57.1,23.2), (57.1,27.1), (51.5,27.1)],
+        "VOUT2": [(51.5,28.2), (57.1,28.2), (57.1,31.2), (67.5,31.2), (67.5,34.7), (51.5,34.7)],
+    }
+    for name, pts in regions.items():
+        zone(board, net[name], F, pts, priority=5, name=name, **solid)
+        if name not in ("VIN", "VLED"):
+            track_keepout(board, F, pts)
+    for pts in (rect(23,21.5,35.35,27.5), rect(25,18.1,30.95,23), rect(31.7,28.8,36.3,34.2), rect(40.2,20.6,48.7,34.9),
+                rect(20.3,29.4,31.7,34.9), rect(31.7,31.2,40.2,34.9)):
         track_keepout(board, F, pts)
-    # bottom layer under the power path: ground return for the strip current; signals pass above it
-    for pts in (rect(1.5, 22.8, 38.0, 31.4), rect(38.0, 17.1, 52.0, 31.4)):
-        track_keepout(board, B, pts)
-    # GND everywhere else on both layers; the bottom is the return path for the strip current
-    zone(board, net["GND"], B, rect(0.3, 0.3, W - 0.3, H - 0.3), clearance=0.2, min_width=0.2, name="GND_bottom")
-    zone(board, net["GND"], F, rect(0.3, 0.3, W - 0.3, H - 0.3), clearance=0.2, min_width=0.2, name="GND_top")
+    track_keepout(board, B, rect(1.5,23.2,59,34.9))
+    zone(board, net["VIN"], F, [(43.05,15.1), (50.7,15.1), (50.7,11.7), (52.85,11.7),
+                               (52.85,15.1), (54.1,15.1), (54.1,17.2), (43.05,17.2)],
+         priority=6, name="VIN_buck", **solid)
+    # Nothing may separate the input capacitors from the regulator, on either layer.
+    track_keepout(board, F, [(43.05,15.1), (50.7,15.1), (50.7,11.7), (52.85,11.7),
+                             (52.85,15.1), (54.1,15.1), (54.1,16.8), (43.05,16.8)])
+    track_keepout(board, B, rect(44.2,15.4,55.2,20.7))
+    zone(board, net["BUCK_5V"], F, rect(40.65,4.4,42.8,14.5), priority=5, name="5V", **solid)
+    for layer, name in ((B, "GND_bottom"), (F, "GND_top")):
+        zone(board, net["GND"], layer, rect(0.3,0.3,W-0.3,H-0.3), clearance=0.2,
+             min_width=0.25, name=name)
 
-    # TVS and bulk capacitor minus: vias to the bottom plane
-    for ref, dxs in (("D1", (-1.6, 1.6)), ("C1", (-1.6,))):     # C1's right side belongs to VIN
-        ax, _ = pad_pos(fps[ref], "2")
-        for dx in dxs:
-            via(board, net["GND"], ax + dx, 29.4)
-            track(board, net["GND"], [(ax, 29.4), (ax + dx, 29.4)], 0.6)
+    track_keepout(board, F, rect(40.75,6.6,42.8,14.5))
+    track_keepout(board, B, rect(42.9,5.0,54.3,15.4))
+    p = lambda r, k: pad_pos(fps[r], str(k))
+    track(board, net["PGATE"], [p("Q1",4), (19.6,22.595), (19.6,28.845), p("Q2",4)], 0.3)
+    track(board, net["BUCK_SW"], [p("U1",8), (47.82,9.4), p("L1",1)], 0.8)
+    track(board, net["BUCK_SW"], [p("U1",8), p("C5",2)], 0.5)
+    track(board, net["BUCK_BOOT"], [p("U1",7), p("C5",1)], 0.45)
+    track(board, net["BUCK_5V"], [p("JP1",3), (40.5,3.0), (41.905,4.405), p("C7",1)], 0.65)
+    # Sense at the output capacitor, around the outside of the switch and bootstrap.
+    track(board, net["BUCK_5V"], [p("C7",1), (41.905,4.3), (42.325,3.7), (52.3,3.7),
+                                  (54.1,5.5), (55.625,5.5), p("R3",1)], 0.25)
+    # Supply the buck from upstream of the current sense taps.
+    # The feed drops through the pour, south of the signal corridor on the bottom layer.
+    via(board, net["VIN"], 34.6, 22.6)
+    track(board, net["VIN"], [p("JP1",1), (31.48,5.44), (31.48,20.58), (31.9,21)], 0.55)
+    via(board, net["VIN"], 43.7, 16.4)
+    track(board, net["VIN"], [(34.6,22.6), (37.5,22.6), (43.7,16.4)], 0.8, layer=B)
+    via(board, net["GND"], 54.85, 14.5)
+    track(board, net["GND"], [p("C4",2), (54.85,14.5)], 0.5)
+    for x in (45.7,49.1):
+        via(board, net["GND"], x, 20.05, d=0.65, drill=0.25)
+        track(board, net["GND"], [(x,18.925),(x,20.05)], 0.6)
+    via(board, net["GND"], 54.7, 19.1)
+    track(board, net["GND"], [p("C13",2), (54.7,19.1)], 0.6)
+    for x in (27.0,30.35):
+        via(board, net["GND"], x,14.2)
+        track(board, net["GND"], [p("D1",2), (x,14.2)], 0.8)
     sense(board, net, fps)
-    left_signals(board, net, fps)
+    monitor_signals(board, net, fps)
+
+
+def monitor_signals(board, net, fps):
+    """The XIAO's signals leave as one bus on the bottom layer, between the antenna and the power return.
+
+    South of the socket the lines stack in pin order so that none cross. The monitor's three turn north
+    under the TVS; the button and DATA1 carry on past the regulator to the top right corner.
+    """
+    F, B = pcbnew.F_Cu, pcbnew.B_Cu
+    j = lambda n: pad_pos(fps["J5"], str(n))
+    # 5 V: between the rows on top, through the last gap in the bottom row, then north to the RUN jumper.
+    n = net["XIAO_5V"]
+    track(board, n, [j(14), (3.38,3.0), (4.38,4.0), (16.4,4.0), (17.3,4.9), (17.3,13.5)], 0.3)
+    via(board, n, 17.3, 13.5, d=0.7, drill=0.3)
+    track(board, n, [(17.3,13.5), (17.3,18.15), (25.55,18.15), (26.0,17.7), (26.0,5.0),
+                     (27.8,3.2), pad_pos(fps["JP2"],"1")], 0.3, layer=B)
+    for name, pin, y, x, r, up in (("SCL", 6, 18.6, 33.6, "R9", "5"),
+                                  ("SDA", 5, 19.0, 35.0, "R8", "4"),
+                                  ("ALERT", 3, 19.4, 36.8, "R10", "3")):
+        n = net[name]
+        px, py = j(pin)
+        ux, uy = pad_pos(fps["U3"], up)
+        track(board, n, [(px,py), (px,y-0.45), (px+0.45,y), (x-0.6,y), (x,y-0.6), (x,9.4)], 0.2, layer=B)
+        via(board, n, x, 9.4, d=0.7, drill=0.3)
+        fanout = {"SCL": [(34.0,9.4), (34.5,9.9)], "SDA": [], "ALERT": [(35.98,9.4), (35.5,9.88)]}[name]
+        track(board, n, [pad_pos(fps[r],"1"), (x,9.4)] + fanout + [(ux,uy)], 0.2)
+    # DATA2 loops round pin 3 to take its place in the stack, then crosses on top between the pads of the
+    # buck input capacitors. The router takes it on from the end.
+    track(board, net["DATA2"], [j(4), (11.0,15.6), (10.6,15.2), (7.6,15.2), (7.19,15.61), (7.19,19.35),
+                                (7.64,19.8), (37.2,19.8), (38.96,18.04)], 0.2, layer=B)
+    via(board, net["DATA2"], 38.96, 18.04, d=0.7, drill=0.3)
+    track(board, net["DATA2"], [(38.96,18.04), (55.0,18.04)], 0.2)   # under the input capacitors
+    n = net["BTN"]
+    track(board, n, [j(2), (5.92,19.75), (6.37,20.2), (37.9,20.2), (41.6,16.5), (41.6,4.6), (42.2,4.0),
+                     (56.0,4.0), (57.75,2.25)], 0.2, layer=B)
+    via(board, n, 57.75, 2.25, d=0.7, drill=0.3)
+    track(board, n, [(57.75,2.25), (57.75,2.33), pad_pos(fps["R12"],"2")], 0.2)
+    n = net["DATA1"]
+    track(board, n, [j(11), (11.0,3.4), (7.0,7.4), (7.0,12.9), (4.65,15.25), (4.65,20.15), (5.1,20.6),
+                     (38.3,20.6), (42.0,16.9), (42.0,5.0), (42.6,4.4), (55.6,4.4), (57.77,6.57)], 0.2, layer=B)
+    via(board, n, 57.77, 6.57, d=0.7, drill=0.3)
+    track(board, n, [(57.77,6.57), (58.45,6.57), pad_pos(fps["R14"],"1")], 0.2)
+    # 3.3 V runs outermost and comes up through the edge of the VIN pour beside the monitor.
+    n = net["XIAO_3V3"]
+    c9 = pad_pos(fps["C9"],"1")
+    track(board, n, [j(12), (8.46,3.6), (6.45,5.61), (6.45,11.4), (1.9,15.95), (1.9,20.6), (2.55,21.25),
+                     (c9[0],21.25)], 0.25, layer=B)
+    via(board, n, c9[0], 21.25, d=0.7, drill=0.3)
+    track(board, n, [(c9[0],21.25), c9], 0.25)
+    track(board, n, [pad_pos(fps["U3"],"6"), (33.975,14.475), c9,
+                     (32.1,14.475), (32.1,7.125), (32.6,6.625)] +
+          [pad_pos(fps[r],"2") for r in ("R9", "R8", "R10")], 0.2)
 
 
 def sense(board, net, fps):
-    """Kelvin taps from the inner edges of the shunt pads, filter, INA226 sense and bus voltage pins, all on top."""
+    """Kelvin taps from the inner edges of the shunt pads, filter, INA238 sense and bus voltage pins, all on top."""
     s1, s2 = pad_pos(fps["RS1"], "1"), pad_pos(fps["RS1"], "2")
     r6i, r6o = pad_pos(fps["R6"], "1"), pad_pos(fps["R6"], "2")
     r7i, r7o = pad_pos(fps["R7"], "1"), pad_pos(fps["R7"], "2")
     cp, cn = pad_pos(fps["C8"], "1"), pad_pos(fps["C8"], "2")
     p8, p9, p10 = (pad_pos(fps["U3"], n) for n in ("8", "9", "10"))
     # the VIN tap passes under R7's body, which bridges the VLED tap over it
-    track(board, net["VIN"], [s1, (s1[0], 24.9), (31.3, 24.9), r6i], 0.2)
-    track(board, net["VLED"], [s2, (s2[0], 21.9), (31.8, 21.9), (31.8, 18.5), r7i], 0.2)
-    track(board, net["INA_P"], [r6o, cp, (cp[0] - 0.1, 12.9), (p10[0], 12.5), p10], 0.2)
-    track(board, net["INA_N"], [r7o, (30.4, 17.2), (30.4, 14.2), cn, (cn[0] + 0.1, 13.0), (p9[0], 12.6), p9], 0.2)
-    # bus voltage: out through the gap between the INA226's pin rows
-    track(board, net["VLED"], [p8, (p8[0], 9.7), (32.5, 9.7), (32.5, 17.4), r7i], 0.2)
-
-
-def left_signals(board, net, fps):
-    """Everything that leaves the XIAO runs right on the bottom, between the antenna area and the ground return path."""
-    B = pcbnew.B_Cu
-    xp = lambda n: pad_pos(fps["J5"], n)
-    small = dict(d=0.7, drill=0.3)
-    # to the INA226 and its pull-ups: nested, so nothing crosses
-    for name, pin, row, col, r, up, end in (("SCL", "6", 18.1, 28.8, "R9", "5", 5.4), ("SDA", "5", 18.5, 29.5, "R8", "4", 3.9),
-                                            ("ALERT", "3", 18.9, 30.15, "R10", "3", 2.4)):
-        n, (px, py), (rx, ry), (ux, uy) = net[name], xp(pin), pad_pos(fps[r], "1"), pad_pos(fps["U3"], up)
-        track(board, n, [(px, py), (px, row - 0.4), (px + 0.4, row), (col - 0.4, row), (col, row - 0.4), (col, end)], 0.2, layer=B)
-        via(board, n, col, end, **small)
-        track(board, n, [(rx, ry), (col, end), (col, uy - 1.4 - abs(ux - col)), (ux, uy - 1.4), (ux, uy)], 0.2)
-    n = net["XIAO_3V3"]
-    px, py = xp("12")
-    track(board, n, [(px, py), (px, 3.3), (4.65, 7.11), (4.65, 9.0), (3.7, 9.0), (3.7, 14.0), (4.65, 14.95), (4.65, 18.9),
-                     (5.05, 19.3), (30.4, 19.3), (30.8, 18.9), (30.8, 1.4), (30.4, 1.0), (26.4, 1.0)], 0.2, layer=B)
-    via(board, n, 26.4, 1.0, **small)
-    track(board, n, [(26.4, 1.0)] + [pad_pos(fps[r], "2") for r in ("R10", "R8", "R9")] +
-          [(26.4, 10.5), pad_pos(fps["C9"], "1"), (28.0, 11.5), pad_pos(fps["U3"], "6")], 0.2)
-    # button, data and 5 V: across to the parts on the right, past the INA226 and over the buck
-    n = net["BTN"]
-    track(board, n, [xp("2"), (5.92, 20.0)], 0.2)
-    via(board, n, 5.92, 20.0, **small)
-    track(board, n, [(5.92, 20.0), (6.22, 19.7), (30.9, 19.7), (31.3, 19.3), (31.3, 7.7), (31.7, 7.3), (47.1, 7.3), (48.6, 5.8)],
-          0.2, layer=B)
-    via(board, n, 48.6, 5.8, **small)
-    track(board, n, [(48.6, 5.8), (51.0, 5.8), pad_pos(fps["C10"], "1"), pad_pos(fps["R12"], "2")], 0.2)
-    n = net["DATA1"]
-    track(board, n, [xp("11"), (17.3, 8.0), (17.3, 18.9), (18.05, 19.65), (18.05, 20.35)], 0.2)
-    via(board, n, 18.05, 20.35, **small)
-    track(board, n, [(18.05, 20.35), (31.3, 20.35), (31.7, 19.95), (31.7, 8.1), (32.1, 7.7), (51.0, 7.7), (52.4, 6.3),
-                     (52.4, 5.825)], 0.2, layer=B)
-    via(board, n, 52.4, 5.825, **small)
-    track(board, n, [(52.4, 5.825), pad_pos(fps["R14"], "1")], 0.2)
-    n = net["DATA2"]
-    track(board, n, [xp("4"), (11.0, 20.5)], 0.2)
-    via(board, n, 11.0, 20.5, **small)
-    track(board, n, [(11.0, 20.5), (16.45, 20.5), (16.95, 21.0), (31.45, 21.0), (32.1, 20.35), (32.1, 8.5), (32.5, 8.1),
-                     (51.8, 8.1), (52.6, 8.9)], 0.2, layer=B)
-    via(board, n, 52.6, 8.9, **small)
-    track(board, n, [(52.6, 8.9), pad_pos(fps["R15"], "1")], 0.2)
-    n = net["XIAO_5V"]
-    dx, dy = pad_pos(fps["D4"], "1")
-    track(board, n, [xp("14"), (0.8, 4.26), (0.8, 20.65), (1.6, 21.45), (32.35, 21.45), (33.2, 20.6), (33.2, dy + 1.4)], 0.3, layer=B)
-    via(board, n, 33.2, dy + 1.4, **small)
-    track(board, n, [(33.2, dy + 1.4), (dx, dy)], 0.3)
-    # buck supply from the input band
-    n = net["VIN"]
-    for x in (29.6, 30.5):
-        via(board, n, x, 22.4)
-    track(board, n, [(29.6, 22.4), (34.2, 22.4), (36.9, 19.7), (36.9, 16.6), (37.4, 16.1), (43.0, 16.1)], 0.6, layer=B)
-    for x in (42.0, 43.0):
-        via(board, n, x, 16.1)
+    track(board, net["VIN"], [s1, (s1[0], 28.4), (36.8, 28.4), r6i], 0.2)
+    track(board, net["VLED"], [s2, (s2[0], 25.4), (37.3, 25.4), (37.3, 22.0), r7i], 0.2)
+    track(board, net["INA_P"], [r6o, cp, (cp[0] - 0.1, 16.4), (p10[0], 16.0), p10], 0.2)
+    track(board, net["INA_N"], [r7o, (35.9, 20.7), (35.9, 17.7), cn, (cn[0] + 0.1, 16.5), (p9[0], 16.1), p9], 0.2)
+    # bus voltage: out through the gap between the INA238's pin rows
+    track(board, net["VLED"], [p8, (p8[0], 13.2), (38.0, 13.2), (38.0, 20.9), r7i], 0.2)
 
 
 def track(board, net, pts, w, layer=pcbnew.F_Cu):

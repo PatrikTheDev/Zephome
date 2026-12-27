@@ -10,7 +10,7 @@ quiet() { sed -E '/[Ff]ontconfig|stdpbase|memory leak|^Done\.?$|^Plotted/d'; }
 
 python3 gen_lib.py
 python3 gen_sch.py
-kicad-cli sch erc --severity-all -o "$WORK/erc.rpt" ../pixel2.kicad_sch > "$WORK/erc.log" 2>&1 &   # alongside routing
+kicad-cli sch erc --exit-code-violations --severity-all -o "$WORK/erc.rpt" ../pixel2.kicad_sch > "$WORK/erc.log" 2>&1 &   # alongside routing
 erc=$!
 $KPY gen_pcb.py 2>&1 | quiet
 $KPY route.py export ../pixel2.kicad_pcb "$WORK/pixel2.dsn" 2>&1 | quiet
@@ -36,7 +36,7 @@ else
   echo "   none"
 fi
 echo "reports in $WORK"
-if [ "$power" -ne 0 ]; then echo "FAILED: high-current copper is split"; exit 1; fi
+if [ "$power" -ne 0 ]; then echo "FAILED: split copper or via in SMD pad"; exit 1; fi
 errors=$(grep -c '; error$' "$WORK/drc.rpt" || true)
 if [ "$errors" -ne 0 ]; then echo "FAILED: $errors DRC errors or unrouted connections"; exit 1; fi
 echo "OK: no DRC errors, everything routed"

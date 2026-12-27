@@ -1,8 +1,6 @@
-"""Simulate the strip current in the copper: 3 A into each output, 6 A total, 1 oz copper on both layers.
-
-Solves the DC voltage field on a grid (resistive sheets joined by vias and through-hole pads) for each power net and
-prints the voltage drop, the loss and the highest current density, as the width a uniform track would need to carry
-the same 6 A at that density. Run with KiCad's Python, on a board with filled zones: check_current.py BOARD
+"""Estimate DC copper losses on two 1 oz layers with a resistive grid.
+Run using KiCad Python with numpy on a board with filled zones:
+check_current.py BOARD [AMPS1 AMPS2 blade|2410]. Default is 3 A per blade fuse.
 """
 import sys
 
@@ -14,15 +12,19 @@ SHEET = 0.000517     # ohm per square, 1 oz (35 um) copper at 40 C
 VIA = 0.0010         # ohm per via (0.3-0.4 mm drill, 20 um plating, 1.6 mm board)
 ORIGIN = (100.0, 60.0)
 LAYERS = (pcbnew.F_Cu, pcbnew.B_Cu)
-# net: (pads the current enters at with amps, pads it leaves at)
-CASES = {
-    "/VIN_RAW": ({("J1", "1"): 6.0}, [("Q1", "5"), ("Q1", "6"), ("Q1", "7"), ("Q1", "8")]),
-    "/VIN": ({("Q1", "1"): 2.0, ("Q1", "2"): 2.0, ("Q1", "3"): 2.0}, [("RS1", "1")]),
-    "/VLED": ({("F1", "1"): 3.0, ("F2", "1"): 3.0}, [("RS1", "2")]),
-    "/VOUT1": ({("F1", "2"): 3.0}, [("J2", "1")]),
-    "/VOUT2": ({("F2", "2"): 3.0}, [("J3", "1")]),
-    "/GND": ({("J2", "3"): 3.0, ("J3", "3"): 3.0}, [("J1", "2")]),
-}
+
+def cases(a, b):
+    """Strip currents only. Assume equal sharing between FETs and between leads."""
+    total = a + b
+    return {
+        "/VIN_RAW": ({("J1", "1"): total}, [("F3", "1")]),
+        "/FUSED": ({("F3", "2"): total}, [(q, n) for q in ("Q1", "Q2") for n in "5678"]),
+        "/VIN": ({(q, n): total / 6 for q in ("Q1", "Q2") for n in "123"}, [("RS1", "1")]),
+        "/VLED": ({("F1", "1"): a, ("F2", "1"): b}, [("RS1", "2")]),
+        "/VOUT1": ({("F1", "2"): a}, [("J2", "1")]),
+        "/VOUT2": ({("F2", "2"): b}, [("J3", "1")]),
+        "/GND": ({("J2", "3"): a, ("J3", "3"): b}, [("J1", "2")]),
+    }
 
 
 def raster(poly, X, Y):
@@ -113,12 +115,21 @@ def solve(b, net, sources, sinks, X, Y):
     return v, dens, sum((v[pads[k]].mean()) * a for k, a in sources.items())
 
 
-def main(path):
+def main(path, amps1=3.0, amps2=3.0, fuse="blade"):
     b = pcbnew.LoadBoard(path)
+    # Preserve all copper but inject current only at the fitted fuse contacts.
+    if fuse not in ("blade", "2410") or min(amps1, amps2) <= 0:
+        raise SystemExit("use two positive currents and blade or 2410")
+    for fp in b.GetFootprints():
+        if fp.GetReference() in ("F1", "F2"):
+            for pad in fp.Pads():
+                if pad.HasHole() != (fuse == "blade"):
+                    pad.SetNumber("unused")
+    print(f"{fuse} fuses, {amps1:g} A + {amps2:g} A")
     bb = b.GetBoardEdgesBoundingBox()
     X, Y = np.meshgrid(np.arange(STEP / 2, bb.GetWidth() / 1e6, STEP), np.arange(STEP / 2, bb.GetHeight() / 1e6, STEP))
     total = 0
-    for net, (src, snk) in CASES.items():
+    for net, (src, snk) in cases(amps1, amps2).items():
         v, dens, loss = solve(b, net, src, snk, X, Y)
         amps = sum(src.values())
         total += loss
@@ -130,4 +141,9 @@ def main(path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if len(sys.argv) == 2:
+        main(sys.argv[1])
+    elif len(sys.argv) == 5:
+        main(sys.argv[1], float(sys.argv[2]), float(sys.argv[3]), sys.argv[4])
+    else:
+        raise SystemExit("usage: check_current.py BOARD [AMPS1 AMPS2 blade|2410]")
