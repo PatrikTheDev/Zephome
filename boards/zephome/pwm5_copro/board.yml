@@ -1,0 +1,6 @@
+board:
+  name: pwm5_copro
+  full_name: Zephome PWM5 controller coprocessor
+  vendor: zephome
+  socs:
+    - name: stm32f030x8

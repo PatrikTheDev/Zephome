@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * PWM5 controller with two CCT strips, each its own Matter light:
+ *
+ *   strip A on V+ R G (terminals 1-3): R cold white, G warm white, endpoint 1
+ *   strip B on W1 W2 V+ (terminals 5-7): W1 cold white, W2 warm white, endpoint 2
+ */
+
+#include "../pwm5.dtsi"
+
+&pwm5 {
+	/*
+	 * Current of each output's LEDs at 100 % duty (R, G, B, W1, W2), in
+	 * mA. Placeholders: measure your strips ("pwm5 raw", see the README)
+	 * and set them, since the current limiter works from these.
+	 */
+	output-current-ma = <2500 2500 0 2500 2500>;
+
+	/*
+	 * Switching layout, around the period: strip A's cold white from 0,
+	 * its warm white up to 1/2; strip B's warm white from 1/2, its cold
+	 * white up to the end. Each strip's two channels meet only when that
+	 * strip is at full brightness, and the strips share the period.
+	 */
+	trail-outputs = <1 3>;
+	phase-gb-permille = <500>;
+	phase-w2-permille = <500>;
+};
+
+/ {
+	light_a: light-a {
+		compatible = "zephome,pwm5-light";
+		pwm5 = <&pwm5>;
+		matter-endpoint = <1>;
+		layout = "cct";
+		/* Terminal of cold white, warm white. */
+		outputs = <0 1>;
+
+		cold-white-kelvin = <6500>;
+		warm-white-kelvin = <2700>;
+		min-mireds = <153>;
+		max-mireds = <370>;
+		min-brightness-permille = <1>;
+	};
+
+	light_b: light-b {
+		compatible = "zephome,pwm5-light";
+		pwm5 = <&pwm5>;
+		matter-endpoint = <2>;
+		layout = "cct";
+		outputs = <3 4>;
+
+		cold-white-kelvin = <6500>;
+		warm-white-kelvin = <2700>;
+		min-mireds = <153>;
+		max-mireds = <370>;
+		min-brightness-permille = <1>;
+	};
+};

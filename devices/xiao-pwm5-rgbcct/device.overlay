@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * PWM5 controller with an RGB + CCT strip on its LED OUT terminal:
+ * V+ R G B W1 (cold white) W2 (warm white).
+ */
+
+#include "../pwm5.dtsi"
+
+&pwm5 {
+	/*
+	 * Current of each output's LEDs at 100 % duty (R, G, B, W1, W2), in
+	 * mA. Placeholders: measure your strip ("pwm5 raw", see the README)
+	 * and set them, since the current limiter works from these.
+	 */
+	output-current-ma = <2000 2000 2000 2000 2000>;
+
+	/*
+	 * Switching layout. The whites carry most of the current and between
+	 * them never add up to more than 100 %: cold white (W1) ends at the
+	 * period end, warm white (W2) starts there, so they don't overlap.
+	 * Red starts with warm white; green ends and blue starts half a period
+	 * later.
+	 */
+	trail-outputs = <1 3>;
+	phase-gb-permille = <500>;
+	phase-w2-permille = <0>;
+};
+
+/ {
+	light: light {
+		compatible = "zephome,pwm5-light";
+		pwm5 = <&pwm5>;
+		layout = "rgbcct";
+		/* Terminal of red, green, blue, cold white, warm white. */
+		outputs = <0 1 2 3 4>;
+
+		cold-white-kelvin = <6500>;
+		warm-white-kelvin = <2700>;
+		/* Colour temperature range offered over Matter: the two white
+		 * LEDs, 6500 K (153 mireds) to 2700 K (370 mireds). */
+		min-mireds = <153>;
+		max-mireds = <370>;
+		/* The coprocessor resolves far below 8 bits, so the lowest level
+		 * can be dimmer than on an addressable strip: 0.1 %. */
+		min-brightness-permille = <1>;
+	};
+};

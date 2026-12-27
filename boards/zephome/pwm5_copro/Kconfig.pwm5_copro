@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config BOARD_PWM5_COPRO
+	select SOC_STM32F030X8
