@@ -1,43 +1,47 @@
 Designator,Qty,Value,MPN / description,LCSC,JLCPCB library,Footprint,Assembly
 J1,1,PWR IN 5-24V,DEGSON DG128-5.0-02P-14-00Z(H),,,TerminalBlock_DEGSON_DG128-5.0_1x02,hand solder
 F1,1,15A mini blade,Keystone 3568 + ATM 15A,,,Fuseholder_Blade_Mini_Keystone_3568,hand solder
+"Q6,Q1,Q2,Q3,Q4,Q5",6,CSD18540Q5B,CSD18540Q5BT,C2863985,extended ($3 per order),VSONP-8-1EP_5x6_P1.27mm,fab (SMD)
+U12,1,LM74700QDBVRQ1,LM74700QDBVRQ1,C2941042,extended ($3 per order),SOT-23-6,fab (SMD)
+"C51,C6,C7,C9,C10,C16,C17,C18,C20,C21,C55,C56,C25,C27,C29,C30,C41,C42,C43,C44,C45",21,100n,,C14663,basic/preferred,C_0603_1608Metric,fab (SMD)
 D1,1,SMCJ28A,SMCJ28A,C42371538,basic/preferred,D_SMC,fab (SMD)
-"C1,C32",2,470u 35V,Panasonic EEUFR1V471B,,,CP_Radial_D10.0mm_P5.00mm,hand solder
-C33,1,470u 35V,Panasonic EEUFR1V471B,,,CP_Radial_D10.0mm_P5.00mm,not populated
-"C2,C3,C4,C5,C8",5,10u 50V,,C13585,basic/preferred,C_1206_3216Metric,fab (SMD)
-"C6,C7,C9,C10,C16,C17,C18,C20,C21,C25,C27,C29,C30,C31,C46,C47,C48,C49,C50",19,100n,,C14663,basic/preferred,C_0603_1608Metric,fab (SMD)
-R1,1,100k,,C25803,basic/preferred,R_0603_1608Metric,fab (SMD)
-"R2,R7,R8,R10,R14,R16,R26,R27,R28,R29,R30",11,10k,,C25804,basic/preferred,R_0603_1608Metric,fab (SMD)
+"C1,C32",2,470u 50V,JIERR PA50V470M10x17,C46550425,,CP_Radial_D10.0mm_P5.00mm,hand solder
+"C2,C3,C4,C5,C8,C52",6,10u 50V,,C13585,basic/preferred,C_1206_3216Metric,fab (SMD)
+R1,1,180k,,C22827,basic/preferred,R_0603_1608Metric,fab (SMD)
+"R2,R7,R8,R10,R65,R66,R14,R16,R26,R27,R28,R29,R30,R51,R54",15,10k,,C25804,basic/preferred,R_0603_1608Metric,fab (SMD)
 U1,1,LMR38010SDDAR,LMR38010SDDAR,C5219310,extended ($3 per order),SOIC-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.3mm_ThermalVias,fab (SMD)
-"R3,R5",2,30k,,C22984,basic/preferred,R_0603_1608Metric,fab (SMD)
+R3,1,30k,,C22984,basic/preferred,R_0603_1608Metric,fab (SMD)
 L1,1,10uH,SWPA5040S100MT,C84608,extended ($3 per order),IND-SMD_L5.0-W5.0,fab (SMD)
-R4,1,120k,,C25808,basic/preferred,R_0603_1608Metric,fab (SMD)
-"C11,C12",2,22u 25V,,C12891,basic/preferred,C_1206_3216Metric,fab (SMD)
-R6,1,2.2k,,C4190,basic/preferred,R_0603_1608Metric,fab (SMD)
+"R4,R62",2,100k,,C25803,basic/preferred,R_0603_1608Metric,fab (SMD)
+R5,1,33k,,C4216,basic/preferred,R_0603_1608Metric,fab (SMD)
+"C11,C12,C53,C54",4,22u 25V,,C12891,basic/preferred,C_1206_3216Metric,fab (SMD)
+U13,1,TPS61023DRLR,TPS61023DRLR,C919459,extended ($3 per order),SOT-563,fab (SMD)
+L2,1,1uH,SMNR5030-1R0MT,C135287,extended ($3 per order),IND-SMD_L5.0-W5.0,fab (SMD)
+R61,1,750k,,C23240,basic/preferred,R_0603_1608Metric,fab (SMD)
+"R6,R53",2,2.2k,,C4190,basic/preferred,R_0603_1608Metric,fab (SMD)
 "D2,D5",2,red,,C2286,basic/preferred,LED_0603_1608Metric,fab (SMD)
 D3,1,B5819W,B5819W SL,C8598,basic/preferred,D_SOD-123,fab (SMD)
+JP1,1,RUN,2.54 mm header + shunt (remove before USB),,,PinHeader_1x02_P2.54mm_Vertical,hand solder
 D4,1,BAT54C,,C22466350,basic/preferred,SOT-23,fab (SMD)
 U2,1,XC6206P332MR,,C5446,basic/preferred,SOT-23-3,fab (SMD)
-"C13,C14,C19,C24,C26,C28,C41,C42,C43,C44,C45",11,1u,,C15849,basic/preferred,C_0603_1608Metric,fab (SMD)
+"C13,C14,C19,C24,C26,C28,C46,C47,C48,C49,C50",11,1u,,C15849,basic/preferred,C_0603_1608Metric,fab (SMD)
 C15,1,4.7u,,C19666,basic/preferred,C_0603_1608Metric,fab (SMD)
 U3,1,STM32F030C8T6,,C23922,basic/preferred,LQFP-48_7x7mm_P0.5mm,fab (SMD)
-"R9,R13,R15,R41,R51,R56,R42,R52,R57,R43,R53,R58,R44,R54,R59,R45,R55,R60",18,1k,,C21190,basic/preferred,R_0603_1608Metric,fab (SMD)
-TH1,1,10k B3950,KNTC0603/10KF3950,C2892547,extended ($3 per order),R_0603_1608Metric,fab (SMD)
+"R9,R13,R15,R56,R57,R58,R59,R60",8,1k,,C21190,basic/preferred,R_0603_1608Metric,fab (SMD)
+"TH1,TH2,TH3",3,10k B3950,KNTC0603/10KF3950,C2892547,extended ($3 per order),R_0603_1608Metric,fab (SMD)
 J4,1,COPRO SWD,,,,PinHeader_1x05_P2.54mm_Vertical,not populated
 J2,1,XIAO socket,2x 1x7 female header 2.54 + 3 pogo pins (optional),,,XIAO_Socket_Pogo,hand solder
 J3,1,XIAO SWD,,,,PinHeader_2x05_P1.27mm_Vertical,not populated
 J5,1,EXPANSION,,,,PinHeader_1x07_P2.54mm_Vertical,not populated
 J6,1,SENSORS,2x DEGSON DG128-5.0-02P-14-00Z(H) (interlocked),,,TerminalBlock_DEGSON_DG128-5.0_1x04_2-2,hand solder
-"R11,R12",2,100R,,C17901,basic/preferred,R_1206_3216Metric,fab (SMD)
+"R11,R12",2,100R 0.75W,CRCW1206100RFKEAHP,C844642,extended ($3 per order),R_1206_3216Metric,fab (SMD)
 "C22,C23",2,10n,,C57112,basic/preferred,C_0603_1608Metric,fab (SMD)
 "D6,D7",2,ESD 5V,H5VLD3B,C20615805,basic/preferred,D_SOD-323,fab (SMD)
 "U4,U5,U6",3,UCC27524ADR,UCC27524ADR,C185857,extended ($3 per order),SOIC-8_3.9x4.9mm_P1.27mm,fab (SMD)
-"Q1,Q2,Q3,Q4,Q5",5,HYG040N04LS1C1,HYG040N04LS1C1,C5250956,extended ($3 per order),DFN-8_L3.2-W3.1-P0.65-LS3.4-BL,fab (SMD)
 "R21,R22,R23,R24,R25",5,10R,,C22859,basic/preferred,R_0603_1608Metric,fab (SMD)
-"R31,R32,R33,R34,R35",5,10m 3W,HoYLR2512-3W-10mR-1%,C5375464,extended ($3 per order),R_2512_6332Metric,fab (SMD)
-"D11,D12,D13,D14,D15",5,SS54,,C22452,basic/preferred,D_SMA,fab (SMD)
-U7,1,LM324DT,,C71035,basic/preferred,SOIC-14_3.9x8.7mm_P1.27mm,fab (SMD)
-U8,1,LM358DR2G,,C7950,basic/preferred,SOIC-8_3.9x4.9mm_P1.27mm,fab (SMD)
-"R46,R47,R48,R49,R50",5,22k,,C31850,basic/preferred,R_0603_1608Metric,fab (SMD)
+"R31,R32,R33,R34,R35",5,10m 3W,HoYLR2512-3W-10mR-1%,C5375464,extended ($3 per order),Kelvin_2512,fab (SMD)
+"D11,D12,D13,D14,D15",5,SS56,TWGMC SS56,C727066,extended ($3 per order),D_SMA,fab (SMD)
+R52,1,22k,,C31850,basic/preferred,R_0603_1608Metric,fab (SMD)
+"U7,U8,U9,U10,U11",5,INA381A1IDGSR,INA381A1IDGSR,C1849472,extended ($3 per order),MSOP-10_3x3mm_P0.5mm,fab (SMD)
 J7,1,LED OUT,DEGSON DG128-5.0-03P-14-00Z(H) + 2x DEGSON DG128-5.0-02P-14-00Z(H) (interlocked),,,TerminalBlock_DEGSON_DG128-5.0_1x07_3-2-2,hand solder
 "H1,H2,H3,H4",4,M3,,,,MountingHole_3.2mm_M3,none (mechanical)

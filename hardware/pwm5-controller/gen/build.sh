@@ -13,7 +13,7 @@ python3 gen_sch.py
 $KPY gen_pcb.py 2>&1 | quiet
 $KPY route.py export ../pwm5.kicad_pcb "$WORK/pwm5.dsn" 2>&1 | quiet
 ~/.local/bin/freerouting-cli -de "$WORK/pwm5.dsn" -do "$WORK/pwm5.ses" --router.autorouter.max_passes="$PASSES" --router.neck_width_um=200 2>&1 \
-  | grep -E 'Auto-routing stage completed|Optimization stage completed|ERROR' 
+  | tee "$WORK/route.log" | grep -E 'Auto-routing stage completed|Optimization stage completed|Design Warning|ERROR' 
 $KPY route.py import ../pwm5.kicad_pcb "$WORK/pwm5.ses" 2>&1 | quiet
 $KPY post_route.py ../pwm5.kicad_pcb 2>&1 | quiet
 echo "solder strips (mask openings over high-current copper):"
@@ -23,5 +23,5 @@ $KPY check_power.py ../pwm5.kicad_pcb 2>&1 | quiet
 kicad-cli sch erc --severity-all -o "$WORK/erc.rpt" ../pwm5.kicad_sch 2>&1 | quiet
 kicad-cli pcb drc --severity-all --schematic-parity -o "$WORK/drc.rpt" ../pwm5.kicad_pcb 2>&1 | quiet
 echo "DRC findings by type (errors and warnings):"
-grep -E '^\[' "$WORK/drc.rpt" | sed -E 's/\]:.*/]/' | sort | uniq -c | sort -rn
+awk '/^\[/ { sub(/\]:.*/, "]"); n[$0]++ } END { for (k in n) print n[k], k; if (!length(n)) print "none" }' "$WORK/drc.rpt" | sort -rn
 echo "reports in $WORK"

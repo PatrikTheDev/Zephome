@@ -68,31 +68,41 @@ def lmr38010():
                   "4.2-80V 1A synchronous buck converter, HSOIC-8", g, p, ref_at=(-7.62, 8.89), val_at=(0, -12.7))
 
 
-def nmos():
-    # N-MOSFET in PDFN 3.3x3.3: S=1,2,3 G=4 D=5..8 + EP 9. Extra pins stacked and hidden.
-    g = [polyline([(0.254, 1.905), (0.254, -1.905)]),
-         polyline([(0.762, 2.286), (0.762, 1.27)]),
-         polyline([(0.762, 0.508), (0.762, -0.508)]),
-         polyline([(0.762, -1.27), (0.762, -2.286)]),
-         polyline([(0.762, 1.778), (2.54, 1.778), (2.54, 2.54)]),
-         polyline([(0.762, -1.778), (2.54, -1.778), (2.54, -2.54)]),
-         polyline([(0.762, 0), (2.54, 0), (2.54, -1.778)]),
-         polyline([(1.016, 0), (2.032, 0.381), (2.032, -0.381), (1.016, 0)], fill="outline"),
-         ["circle", ["center", 1.651, 0], ["radius", 2.794], ["stroke", ["width", 0.254], ["type", "default"]],
-          ["fill", ["type", "none"]]]]
-    p = [pin("input", -5.08, 0, 0, 4, "G", length=5.334),
-         pin("passive", 2.54, 5.08, 270, 5, "D"),
-         pin("passive", 2.54, -5.08, 90, 1, "S")]
-    for n in (6, 7, 8, 9):
-        p.append(pin("passive", 2.54, 5.08, 270, n, "D", hide=True))
-    for n in (2, 3):
-        p.append(pin("passive", 2.54, -5.08, 90, n, "S", hide=True))
-    s = symbol("NMOS_PDFN8", "Q", "NMOS", "pwm5:DFN-8_L3.2-W3.1-P0.65-LS3.4-BL", "",
-               "N-channel MOSFET, PDFN 3.3x3.3 (S=1-3, G=4, D=5-8+EP)", g, p, pin_names_offset=0,
-               ref_at=(5.08, 1.27), val_at=(5.08, -1.27))
-    s.insert(2, ["pin_names", ["hide", "yes"]])
-    s.pop(3)  # drop the default pin_names offset entry, keep hidden names
-    return s
+def chip(name, pins, url, desc, ref="U"):
+    # Pin lists are in package order, counterclockwise from the upper left.
+    half = len(pins) // 2
+    h = (half + 1) * 1.27
+    terms = []
+    for i, (label, kind) in enumerate(pins):
+        left = i < half
+        row = i if left else len(pins) - 1 - i
+        terms.append(pin(kind, -10.16 if left else 10.16, h - 2.54 * (1 + row),
+                         0 if left else 180, i + 1, label))
+    return symbol(name, ref, name, "", url, desc, [rect(-7.62, h, 7.62, -h)], terms,
+                  ref_at=(-5.08, h + 1.27), val_at=(0, -h - 1.27))
+
+
+def power_symbols():
+    ti = "https://www.ti.com/lit/ds/symlink/"
+    return [
+        chip("INA381", [("IN+", "input"), ("VS", "power_in"), ("~{ALERT}", "open_collector"),
+                        ("RESET", "input"), ("GND", "power_in"), ("NC", "no_connect"),
+                        ("CMPREF", "input"), ("CMPIN", "input"), ("OUT", "output"), ("IN-", "input")],
+             ti + "ina381.pdf", "20 V/V differential shunt monitor with latched overcurrent alert"),
+        chip("TPS61023", [("FB", "input"), ("EN", "input"), ("VIN", "power_in"),
+                          ("GND", "power_in"), ("SW", "passive"), ("VOUT", "power_out")],
+             ti + "tps61023.pdf", "Synchronous boost regulator"),
+        chip("LM74700", [("VCAP", "passive"), ("GND", "power_in"), ("EN", "input"),
+                         ("CATHODE", "input"), ("GATE", "output"), ("ANODE", "power_in")],
+             ti + "lm74700-q1.pdf", "Reverse battery protection controller"),
+        chip("Shunt", [(s, "passive") for s in ("I+", "I-", "V+", "V-")],
+             "", "Two terminal shunt with separate PCB voltage taps", "R"),
+        # KiCad VSONP uses logical terminal numbers for the three source and five drain lands.
+        symbol("NexFET", "Q", "CSD18540Q5B", "", ti + "csd18540q5b.pdf", "60 V N-channel MOSFET",
+               [rect(-5.08, 3.81, 5.08, -3.81)],
+               [pin("passive", 0, -6.35, 90, 1, "S"), pin("input", -7.62, 0, 0, 2, "G"),
+                pin("passive", 0, 6.35, 270, 3, "D")], ref_at=(6.35, 2.54), val_at=(12.7, -2.54))
+    ]
 
 
 def xiao():
@@ -116,7 +126,7 @@ def xiao():
 
 def write_symbols():
     lib = ["kicad_symbol_lib", ["version", 20251024], ["generator", Q("pwm5_gen_lib")], ["generator_version", Q("10.0")],
-           lmr38010(), nmos(), xiao()]
+           lmr38010(), *power_symbols(), xiao()]
     with open(os.path.join(LIB, "pwm5.kicad_sym"), "w") as f:
         f.write(dump(lib) + "\n")
 
@@ -159,6 +169,22 @@ def tht_pad(num, x, y, size, drill, shape="circle"):
             ["layers", Q("*.Cu"), Q("*.Mask")], ["remove_unused_layers", "no"]]
 
 
+def write_shunt():
+    # Retain KiCad 2512 paste and mask. Small copper-only lands inside the
+    # right-hand end (after 90 degree rotation) define separate Kelvin nets.
+    from sexpr import parse, find_all
+    path = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/Resistor_SMD.pretty"
+    with open(os.path.join(path, "R_2512_6332Metric.kicad_mod")) as f:
+        fp = parse(f.read())[0]
+    fp[1] = Q("Kelvin_2512")
+    fp.insert(fp.index(find_all(fp, "pad")[0]), ["net_tie_pad_groups", Q("1,3"), Q("2,4")])
+    for n, x in [(3, -2.9625), (4, 2.9625)]:
+        fp.append(["pad", Q(str(n)), "smd", "rect", ["at", x, 1.55], ["size", 0.3, 0.25],
+                   ["layers", Q("F.Cu")]])
+    with open(os.path.join(LIB, "pwm5.pretty", "Kelvin_2512.kicad_mod"), "w") as f:
+        f.write(dump(fp) + "\n")
+
+
 def write_xiao_fp():
     items = ["footprint", Q("XIAO_Socket_Pogo"), ["version", 20241229], ["generator", Q("pwm5_gen_lib")],
              ["layer", Q("F.Cu")],
@@ -176,7 +202,7 @@ def write_xiao_fp():
               fp_rect(-4.5, -11.8, 4.5, -7.5, "F.Fab", 0.1),
               fp_text("user", "USB-C", 0, -9.5, "F.Fab", size=0.8),
               fp_rect(-9.05, -10.65, 9.05, 10.65, "F.SilkS"),
-              fp_line(-3.0, -10.65, 0, -12.2, "F.SilkS"), fp_line(0, -12.2, 3.0, -10.65, "F.SilkS"),
+              fp_line(-3.0, -10.65, 0, -11.5, "F.SilkS"), fp_line(0, -11.5, 3.0, -10.65, "F.SilkS"),
               fp_rect(-9.3, -12.3, 9.3, 10.9, "F.CrtYd", 0.05),
               fp_text("user", "${REFERENCE}", 0, 0, "F.Fab")]
     for i in range(7):
@@ -245,6 +271,7 @@ def write_dg128_fp(blocks):
 
 if __name__ == "__main__":
     write_symbols()
+    write_shunt()
     write_xiao_fp()
     names = ["XIAO_Socket_Pogo"] + [write_dg128_fp(b) for b in ((2,), (2, 2), (3, 2, 2))]
     print("wrote lib/pwm5.kicad_sym and lib/pwm5.pretty/:", ", ".join(names))

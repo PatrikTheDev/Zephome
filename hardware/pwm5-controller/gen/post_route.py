@@ -5,6 +5,7 @@ GND copper on both layers, away from footprint courtyards and pads.
 Run with KiCad's bundled Python: post_route.py BOARD
 """
 import math
+import os
 import sys
 
 import pcbnew
@@ -12,7 +13,7 @@ import pcbnew
 STEP = 2.0      # grid pitch, mm
 VIA_D, VIA_DRILL = 0.7, 0.3
 MIN_TRACK = 0.2
-MIN_ANNULAR = 0.2
+MIN_ANNULAR = 0.15
 KEEP = 0.55     # radius that must be solid GND on both layers
 
 
@@ -40,6 +41,12 @@ def collides(t, items, clearance):
 
 def main(path):
     b = pcbnew.LoadBoard(path)
+    dropped = drop_unused_escapes(b)
+    if dropped:
+        # pcbnew's SWIG types stop resolving after BOARD.Remove(), so save and start over
+        pcbnew.SaveBoard(path, b)
+        print(f"post_route: removed {dropped} unused escape via(s)", flush=True)
+        os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), path])
     widened, narrow = 0, []
     items = list(b.GetTracks()) + [p for fp in b.GetFootprints() for p in fp.Pads()]
     for t in b.GetTracks():
@@ -107,6 +114,27 @@ def main(path):
         filler.Fill(b.Zones())
     pcbnew.SaveBoard(path, b)
     print(f"post_route: {added} GND stitching vias, {fixed} isolated GND pads tied down, zones refilled")
+
+
+def drop_unused_escapes(b):
+    """gen_pcb.py gives some fine-pitch pins a stub and a via. Remove the ones the router did not use."""
+    zone_nets = {z.GetNetCode() for z in b.Zones() if not z.GetIsRuleArea()}
+    tracks = [t for t in b.GetTracks() if t.GetClass() != "PCB_VIA"]
+    removed = 0
+    for v in [t for t in b.GetTracks() if t.GetClass() == "PCB_VIA"]:
+        if not v.IsLocked() or v.GetNetCode() in zone_nets:
+            continue
+        pos, r = v.GetPosition(), v.GetWidth(pcbnew.F_Cu) // 2
+        ends = [t for t in tracks if t.GetNetCode() == v.GetNetCode()
+                and (v.HitTest(t.GetStart(), 0) or v.HitTest(t.GetEnd(), 0) or t.HitTest(pos, r))]
+        if any(t.GetLayer() != pcbnew.F_Cu for t in ends):
+            continue
+        b.Remove(v)
+        removed += 1
+        if len(ends) == 1:  # only the stub from the pad: nothing else joins here
+            b.Remove(ends[0])
+            tracks.remove(ends[0])
+    return removed
 
 
 def connect_isolated_gnd(b, gnd):

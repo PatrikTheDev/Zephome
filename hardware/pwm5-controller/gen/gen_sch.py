@@ -222,17 +222,12 @@ def pwr_flags(x0, y0, out):
         out.append(label(net, px, py + LABEL_STUB, 270))
 
 
-NOTES = """PWM5: 5-channel PWM LED controller for Seeed XIAO (nRF52840 / nRF54L15, ESP32 XIAOs pin-compatible)
-- 5-24 V input (parts rated for 40 V, TVS clamps surges and crowbars reverse polarity into the 15 A blade fuse).
-- 5 identical low-side channels (R, G, B, W1, W2), 10 A each; total limited to 12 A by coprocessor firmware.
-- STM32F030 coprocessor generates PWM (~25 kHz, TIM1 + TIM3), measures per-channel current (10 mOhm shunt, gain 23),
-  input voltage and board temperature, and keeps the lights steady while the XIAO reboots or updates.
-- XIAO talks to the coprocessor over UART (D6 TX -> PA10, D7 RX <- PA9) and can reset it (D2 -> NRST) and
-  start its ROM bootloader (D3 -> BOOT0) to update its firmware over the same UART.
-- XIAO is powered from the 5 V rail through D3; its USB can stay plugged in (D3 blocks back-feed).
-  The coprocessor and amplifiers run from either source (D4), so they can be flashed on USB power alone.
-- Gate drivers are only powered from the LED supply, so the LEDs cannot turn on from USB power.
-- Output terminal order: V+ R G B W1 W2 V+  (RGBCCT strip uses pins 1-6; two CCT strips use 1-3 and 5-7)."""
+NOTES = """PWM5 rev 0.3 | Prototype for 5–24 V common-positive strips | 10 A aggregate instantaneous design target
+Remove JP1 before connecting USB. For standalone power disconnect USB and fit JP1.
+F1 feeds Q6 through the LM74700 ideal diode circuit. D1 clamps VIN. U1 generates 4 V for U13 (5 V boost).
+U7–U11 sense 10 mOhm shunts at 0.20 V/A. ADC filters average the PWM. Comparator inputs are unfiltered.
+Any overcurrent pulls DRIVE_OK low, disabling all drivers. Remove both supplies to clear the latch.
+U3 uses TIM1 and TIM3 for PWM, USART1 for XIAO commands and ROM flashing. J7 order is V+ R G B W1 W2 V+."""
 
 
 def build():

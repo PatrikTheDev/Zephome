@@ -26,16 +26,11 @@ MIN_AREA = 4.0    # mm^2; smaller pieces are dropped
 ERR = pcbnew.FromMM(0.005)
 ROUND = pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS
 
-# zones that get a strip. The top V+ copper (VIN_top, VIN_RAW) is left covered: it is 6-7 mm
-# wide, and almost all of it sits under J1, F1, C1, D1 and J7.
-TARGETS = [*(f"OUT_{ch}" for ch in ("R", "G", "B", "W1", "W2")),  # MOSFET -> output terminal pin
-           "VIN_bus"]                                              # bottom bus joining both V+ pins
+# zones that get a strip. The top copper is left covered: the output pours and the V+ copper
+# sit almost entirely under J7, the diodes, J1, F1, C1 and D1, where an iron can't reach.
+TARGETS = ["VIN_bus"]  # bottom bus joining both V+ pins, the capacitors and the input
 ORIGIN = (100.0, 60.0)
-CELLS = {"R": 10.0, "G": 19.0, "B": 28.0, "W1": 37.0, "W2": 46.0}  # as in gen_pcb.py
-# reference labels that would sit on bare copper or under a neighbouring part: (x, y, angle) in board mm
-LABELS = {**{f"Q{i + 1}": (cx - 3.0, 44.6, 90) for i, cx in enumerate(CELLS.values())},
-          "J7": (7.6, 59.0, 90),
-          "C1": (48.2, 54.3, 0), "C32": (59.5, 53.3, 0), "F1": (62.2, 53.0, 0), "C33": (71.4, 31.1, 0)}
+LABELS = {"J7": (7.6, 59.0, 90), "C1": (48.2, 54.3, 0), "C32": (59.5, 53.3, 0), "F1": (62.2, 53.0, 0)}
 
 
 def mm(v):

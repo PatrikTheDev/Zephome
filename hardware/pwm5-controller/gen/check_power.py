@@ -1,4 +1,4 @@
-"""Report fill islands and minimum width of the high-current copper zones. Run with KiCad's Python."""
+"""Check power islands and prevent via drills in exposed SMD pads. Run with KiCad's Python."""
 import sys
 import pcbnew
 
@@ -17,4 +17,14 @@ for z in b.Zones():
         flag = "" if n == 1 else "  <-- split"
         bad += n != 1
         print(f"{z.GetZoneName():10} {z.GetNetname():9} {pcbnew.LayerName(layer)}: {n} piece(s), {area:6.1f} mm2{flag}")
+# The exposed pad of U1 has intentional thermal holes defined as footprint
+# pads. Routing vias, including same-net GND stitches, must stay outside pads.
+pads = [p for fp in b.GetFootprints() for p in fp.Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD]
+for via in b.GetTracks():
+    if via.GetClass() != "PCB_VIA":
+        continue
+    for pad in pads:
+        if pad.HitTest(via.GetPosition(), via.GetDrillValue() // 2 + pcbnew.FromMM(0.1)):
+            print(f"Via drill within 0.1 mm of {pad.GetParentFootprint().GetReference()}.{pad.GetNumber()}")
+            bad += 1
 sys.exit(1 if bad else 0)

@@ -23,19 +23,26 @@ PROJ = os.path.abspath(os.path.join(HERE, ".."))
 FAB = os.path.join(PROJ, "fab")
 PCB = os.path.join(PROJ, "pwm5.kicad_pcb")
 SCH = os.path.join(PROJ, "pwm5.kicad_sch")
-LAYERS = "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
+LAYERS = "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
 
-EXTENDED = {"C5375464", "C5250956", "C185857", "C5219310", "C84608", "C2892547"}
+# Extended parts carry a $3 loading fee per type and order. From JLCPCB's parts list on 2026-12-27.
+EXTENDED = {"C2863985", "C2941042", "C5219310", "C84608", "C919459", "C135287", "C2892547", "C844642",
+            "C185857", "C5375464", "C727066", "C1849472"}
 
-# JLCPCB's 0° for these parts differs from KiCad's. Degrees added to KiCad's rotation (CCW positive),
-# read off JLCPCB's placement preview: the part's leads must sit on the pads and its pin 1 on pad 1.
+# JLCPCB's 0° for these parts differs from KiCad's. Degrees added to KiCad's rotation (CCW positive).
+# The first group was read off JLCPCB's placement preview for rev 0.1 and built that way.
+# The second group is new in rev 0.3 and follows the usual offsets for those packages:
+# it has not been checked in the preview yet.
 JLC_ROTATION = {
     "C185857": -90,    # UCC27524ADR, SOIC-8
-    "C71035": -90,     # LM324DT, SOIC-14
-    "C7950": -90,      # LM358DR2G, SOIC-8
     "C5219310": -90,   # LMR38010, SOIC-8 PowerPAD
     "C22466350": -90,  # BAT54C, SOT-23
     "C5446": 180,      # XC6206P332MR, SOT-23-3
+
+    "C1849472": -90,   # INA381A1IDGSR, VSSOP-10
+    "C919459": -90,    # TPS61023DRLR, SOT-563
+    "C2941042": 180,   # LM74700QDBVRQ1, SOT-23-6
+    "C2863985": -90,   # CSD18540Q5BT, VSON 5x6
 }
 
 
